@@ -78,13 +78,14 @@ signal.signal(signal.SIGTERM, _handle_signal)
 signal.signal(signal.SIGINT, _handle_signal)
 
 
-def db_dsn() -> str:
-    host = os.getenv("TSDB_HOST", "timescaledb")
-    port = os.getenv("TSDB_PORT", "5432")
-    dbname = os.getenv("TSDB_DB", "nyc_analytics")
-    user = os.getenv("TSDB_USER", "postgres")
-    password = os.getenv("TSDB_PASSWORD", "postgres")
-    return f"host={host} port={port} dbname={dbname} user={user} password={password}"
+def db_connect_kwargs() -> dict:
+    return {
+        "host": os.getenv("TSDB_HOST", "timescaledb"),
+        "port": int(os.getenv("TSDB_PORT", "5432")),
+        "dbname": os.getenv("TSDB_DB", "nyc_analytics"),
+        "user": os.getenv("TSDB_USER", "postgres"),
+        "password": os.getenv("TSDB_PASSWORD", "postgres"),
+    }
 
 
 def ensure_schema(conn: psycopg.Connection) -> None:
@@ -547,9 +548,10 @@ def run_sync(conn: psycopg.Connection, force_backfill: bool = False) -> None:
 
 
 def wait_for_db() -> psycopg.Connection:
+    kwargs = db_connect_kwargs()
     for attempt in range(1, 31):
         try:
-            return psycopg.connect(db_dsn())
+            return psycopg.connect(**kwargs)
         except Exception as exc:
             print(f"Waiting for TimescaleDB ({attempt}/30): {exc}")
             time.sleep(2)
