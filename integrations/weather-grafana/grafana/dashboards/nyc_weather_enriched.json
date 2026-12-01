@@ -19,7 +19,7 @@
   "links": [],
   "panels": [
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
@@ -49,7 +49,7 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "celsius", "decimals": 1 } },
       "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
       "id": 2,
@@ -66,7 +66,7 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "velocitykmh", "decimals": 1 } },
       "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
       "id": 3,
@@ -83,7 +83,7 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "lengthmm", "decimals": 1 } },
       "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
       "id": 4,
@@ -100,8 +100,17 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
-      "fieldConfig": { "defaults": { "decimals": 0 } },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "semi-dark-blue", "value": null }]
+          }
+        }
+      },
       "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
       "id": 5,
       "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
@@ -117,12 +126,19 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": {
         "defaults": {
           "mappings": [
-            { "options": { "SUCCEEDED": { "color": "green" }, "FAILED": { "color": "red" } }, "type": "value" }
-          ]
+            { "options": { "1": { "color": "green", "text": "SUCCEEDED" }, "0": { "color": "red", "text": "FAILED" } }, "type": "value" }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
         }
       },
       "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
@@ -132,7 +148,7 @@
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT status FROM weather_sync_log ORDER BY run_finished_utc DESC LIMIT 1;",
+          "rawSql": "SELECT CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END AS status_code FROM weather_sync_log ORDER BY run_finished_utc DESC LIMIT 1;",
           "refId": "A"
         }
       ],
@@ -140,7 +156,7 @@
       "type": "stat"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "celsius", "custom": { "lineWidth": 2, "fillOpacity": 8 } } },
       "gridPos": { "h": 8, "w": 14, "x": 0, "y": 4 },
       "id": 7,
@@ -157,7 +173,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": {
         "defaults": { "unit": "velocitykmh", "custom": { "lineWidth": 2 } },
         "overrides": [
@@ -187,7 +203,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "percent", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "id": 9,
@@ -204,7 +220,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "fieldConfig": { "defaults": { "unit": "short" } },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "id": 10,
@@ -221,7 +237,7 @@
       "type": "barchart"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
       "id": 11,
       "options": { "showHeader": true },
@@ -229,7 +245,7 @@
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT local_date, weather_condition, ROUND(temp_min_c::numeric,1) AS min_c, ROUND(temp_mean_c::numeric,1) AS mean_c, ROUND(temp_max_c::numeric,1) AS max_c, ROUND(diurnal_temp_range_c::numeric,1) AS range_c, ROUND(precipitation_sum_mm::numeric,1) AS precip_mm, precip_tier, ROUND(wind_speed_max_kmh::numeric,1) AS max_wind_kmh FROM nyc_weather_daily ORDER BY local_date DESC LIMIT 20;",
+          "rawSql": "SELECT local_date::text AS local_date, weather_condition, ROUND(temp_min_c::numeric,1) AS min_c, ROUND(temp_mean_c::numeric,1) AS mean_c, ROUND(temp_max_c::numeric,1) AS max_c, ROUND(diurnal_temp_range_c::numeric,1) AS range_c, ROUND(precipitation_sum_mm::numeric,1) AS precip_mm, precip_tier, ROUND(wind_speed_max_kmh::numeric,1) AS max_wind_kmh FROM nyc_weather_daily ORDER BY local_date DESC LIMIT 20;",
           "refId": "A"
         }
       ],
@@ -237,7 +253,7 @@
       "type": "table"
     },
     {
-      "datasource": { "type": "postgres", "uid": "fg5yzxwxteqrkf" },
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
       "id": 12,
       "options": { "showHeader": true },

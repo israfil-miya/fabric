@@ -34,7 +34,8 @@ services:
       OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
 
   grafana:
-    image: grafana/grafana-oss:latest
+    build:
+      context: ./grafana
     restart: unless-stopped
     depends_on:
       timescaledb:
@@ -48,8 +49,6 @@ services:
       TSDB_PASSWORD: ${TSDB_PASSWORD:?Set TSDB_PASSWORD in Coolify or .env}
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/etc/grafana/dashboards:ro
     ports:
       - "${GRAFANA_PUBLIC_PORT:-3000}:3000"
 
