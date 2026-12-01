@@ -1,0 +1,58 @@
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TSDB_DB:-nyc_analytics}
+      POSTGRES_USER: ${TSDB_USER:-postgres}
+      POSTGRES_PASSWORD: ${TSDB_PASSWORD:?Set TSDB_PASSWORD in Coolify or .env}
+    volumes:
+      - tsdb_data:/var/lib/postgresql/data
+    ports:
+      - "${TSDB_PUBLIC_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TSDB_USER:-postgres} -d ${TSDB_DB:-nyc_analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  weather_worker:
+    build:
+      context: ./worker
+    restart: unless-stopped
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      TSDB_HOST: timescaledb
+      TSDB_PORT: 5432
+      TSDB_DB: ${TSDB_DB:-nyc_analytics}
+      TSDB_USER: ${TSDB_USER:-postgres}
+      TSDB_PASSWORD: ${TSDB_PASSWORD:?Set TSDB_PASSWORD in Coolify or .env}
+      BACKFILL_START_DATE: ${BACKFILL_START_DATE:-2025-11-01}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-900}
+      OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    restart: unless-stopped
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:?Set GF_ADMIN_PASSWORD in Coolify or .env}
+      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://localhost:3000}
+      TSDB_DB: ${TSDB_DB:-nyc_analytics}
+      TSDB_USER: ${TSDB_USER:-postgres}
+      TSDB_PASSWORD: ${TSDB_PASSWORD:?Set TSDB_PASSWORD in Coolify or .env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PUBLIC_PORT:-3000}:3000"
+
+volumes:
+  tsdb_data:
+  grafana_data:

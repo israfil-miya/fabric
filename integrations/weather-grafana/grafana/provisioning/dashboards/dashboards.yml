@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: NYC Analytics Dashboards
+    orgId: 1
+    folder: NYC Weather Analytics
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/dashboards

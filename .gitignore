@@ -1,0 +1,18 @@
+# Secrets and local environment configs
+.env
+*.env.local
+_secrets/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Great Expectations uncommitted state
+**/uncommitted/
+gx/uncommitted/
+
+# Export staging files
+integrations/**/exports/*.json
+!integrations/**/exports/.gitkeep
