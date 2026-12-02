@@ -117,6 +117,8 @@ def ensure_schema(conn: psycopg.Connection) -> None:
                 is_forecast BOOLEAN NOT NULL,
                 ecb_usd_per_eur DOUBLE PRECISION,
                 openaq_nyc_pm25_ugm3 DOUBLE PRECISION,
+                openaq_active_sensors INTEGER,
+                pm25_epa_category TEXT,
                 source_api TEXT NOT NULL,
                 ingested_at_utc TIMESTAMPTZ NOT NULL
             );
@@ -124,6 +126,12 @@ def ensure_schema(conn: psycopg.Connection) -> None:
         )
         cur.execute(
             "SELECT create_hypertable('nyc_weather_hourly', 'observed_at', if_not_exists => TRUE);"
+        )
+        cur.execute(
+            "ALTER TABLE nyc_weather_hourly ADD COLUMN IF NOT EXISTS openaq_active_sensors INTEGER;"
+        )
+        cur.execute(
+            "ALTER TABLE nyc_weather_hourly ADD COLUMN IF NOT EXISTS pm25_epa_category TEXT;"
         )
         cur.execute(
             """
@@ -144,10 +152,18 @@ def ensure_schema(conn: psycopg.Connection) -> None:
                 precip_tier TEXT NOT NULL,
                 is_forecast BOOLEAN NOT NULL,
                 ecb_usd_per_eur DOUBLE PRECISION,
+                openaq_daily_pm25_ugm3 DOUBLE PRECISION,
+                pm25_epa_category TEXT,
                 source_api TEXT NOT NULL,
                 ingested_at_utc TIMESTAMPTZ NOT NULL
             );
             """
+        )
+        cur.execute(
+            "ALTER TABLE nyc_weather_daily ADD COLUMN IF NOT EXISTS openaq_daily_pm25_ugm3 DOUBLE PRECISION;"
+        )
+        cur.execute(
+            "ALTER TABLE nyc_weather_daily ADD COLUMN IF NOT EXISTS pm25_epa_category TEXT;"
         )
         cur.execute(
             """
@@ -206,47 +222,91 @@ def classify_precip(precip_mm: float | None) -> str:
     return "Heavy"
 
 
-def fetch_latest_ecb_rate() -> float | None:
+def classify_pm25_epa(pm25: float | None) -> str:
+    if pm25 is None:
+        return "Unavailable"
+    if pm25 <= 9.0:
+        return "Good (<=9.0)"
+    if pm25 <= 35.4:
+        return "Moderate (9.1-35.4)"
+    return "Unhealthy (>35.4)"
+
+
+def fetch_ecb_fx_map(target_dates: list[date]) -> dict[date, float]:
+    """Fetch recent ECB EUR/USD rates and apply last-business-day carry-forward."""
+    published: dict[date, float] = {}
     try:
         resp = requests.get(
             ECB_LATEST_URL,
-            params={"lastNObservations": "1", "format": "csvdata"},
+            params={"lastNObservations": "30", "format": "csvdata"},
             timeout=15,
         )
         resp.raise_for_status()
         reader = csv.DictReader(io.StringIO(resp.text))
         for row in reader:
+            d_str = row.get("TIME_PERIOD")
             val = row.get("OBS_VALUE")
-            if val:
-                return float(val)
+            if d_str and val:
+                published[date.fromisoformat(d_str)] = float(val)
     except Exception as exc:
         print(f"ECB enrichment skipped: {exc}")
-    return None
+        return {}
+
+    if not published:
+        return {}
+
+    sorted_pub = sorted(published.items())
+    result: dict[date, float] = {}
+    for d in sorted(set(target_dates)):
+        prior = [v for pub_d, v in sorted_pub if pub_d <= d]
+        if prior:
+            result[d] = prior[-1]
+    return result
 
 
-def fetch_latest_openaq_pm25() -> float | None:
+def fetch_openaq_hourly_map(start_utc: datetime, end_utc: datetime) -> dict[datetime, tuple[float, int]]:
+    """Fetch confirmed-unflagged hourly PM2.5 across the 8 NYC AirNow sensors keyed by UTC hour."""
     if not OPENAQ_API_KEY:
-        return None
+        return {}
     headers = {"X-API-Key": OPENAQ_API_KEY}
-    vals = []
+    by_hour: dict[datetime, list[float]] = {}
+    params = {
+        "datetime_from": start_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "datetime_to": end_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "limit": 1000,
+    }
     for sid in OPENAQ_SENSOR_IDS:
         try:
             resp = requests.get(
-                f"https://api.openaq.org/v3/sensors/{sid}/measurements",
+                f"https://api.openaq.org/v3/sensors/{sid}/hours",
                 headers=headers,
-                params={"limit": 1},
-                timeout=10,
+                params=params,
+                timeout=15,
             )
             if resp.status_code != 200:
                 continue
-            results = resp.json().get("results") or []
-            if results:
-                val = results[0].get("value")
-                if isinstance(val, (int, float)) and val >= 0:
-                    vals.append(float(val))
+            for row in resp.json().get("results") or []:
+                cov = row.get("coverage") or {}
+                flag_info = cov.get("flagInfo") or row.get("flagInfo") or {}
+                # Require explicit unflagged confirmation matching Silver quality rules.
+                if flag_info.get("hasFlags") is not False:
+                    continue
+                val = row.get("value")
+                period = row.get("period") or {}
+                dt_from = (period.get("datetimeFrom") or {}).get("utc")
+                if isinstance(val, (int, float)) and val >= 0 and dt_from:
+                    ts = datetime.fromisoformat(dt_from.replace("Z", "+00:00")).replace(
+                        minute=0, second=0, microsecond=0
+                    )
+                    by_hour.setdefault(ts, []).append(float(val))
         except Exception:
             continue
-    return round(sum(vals) / len(vals), 2) if vals else None
+
+    return {
+        ts: (round(sum(vals) / len(vals), 2), len(vals))
+        for ts, vals in by_hour.items()
+        if vals
+    }
 
 
 def fetch_open_meteo(url: str, params: dict) -> dict:
@@ -269,8 +329,8 @@ def parse_hourly_rows(
     source_api: str,
     now_ny: datetime,
     ingested_at_utc: datetime,
-    ecb_rate: float | None,
-    openaq_pm25: float | None,
+    ecb_fx_map: dict[date, float],
+    openaq_hourly_map: dict[datetime, tuple[float, int]],
 ) -> list[tuple]:
     hourly = payload.get("hourly") or {}
     times = hourly.get("time") or []
@@ -294,6 +354,8 @@ def parse_hourly_rows(
             if temp_c is not None and app_c is not None
             else None
         )
+        pm25_val, active_sensors = openaq_hourly_map.get(observed_utc, (None, None))
+        ecb_val = ecb_fx_map.get(local_dt.date()) if not is_fcst else None
         rows_by_utc[observed_utc] = (
             observed_utc,
             local_dt.date(),
@@ -316,8 +378,10 @@ def parse_hourly_rows(
             classify_wind(wind_kmh),
             classify_precip(precip_mm),
             is_fcst,
-            ecb_rate if not is_fcst else None,
-            openaq_pm25 if not is_fcst else None,
+            ecb_val,
+            pm25_val if not is_fcst else None,
+            active_sensors if not is_fcst else None,
+            classify_pm25_epa(pm25_val) if not is_fcst and pm25_val is not None else None,
             source_api,
             ingested_at_utc,
         )
@@ -329,7 +393,8 @@ def parse_daily_rows(
     source_api: str,
     today_ny: date,
     ingested_at_utc: datetime,
-    ecb_rate: float | None,
+    ecb_fx_map: dict[date, float],
+    openaq_daily_map: dict[date, float],
 ) -> list[tuple]:
     daily = payload.get("daily") or {}
     dates = daily.get("time") or []
@@ -345,6 +410,8 @@ def parse_daily_rows(
         diurnal_range = (
             round(tmax - tmin, 2) if tmax is not None and tmin is not None else None
         )
+        pm25_day = openaq_daily_map.get(d_obj) if not is_fcst else None
+        ecb_day = ecb_fx_map.get(d_obj) if not is_fcst else None
         rows.append(
             (
                 d_obj,
@@ -362,7 +429,9 @@ def parse_daily_rows(
                 daily["wind_gusts_10m_max"][idx],
                 classify_precip(psum),
                 is_fcst,
-                ecb_rate if not is_fcst else None,
+                ecb_day,
+                pm25_day,
+                classify_pm25_epa(pm25_day) if pm25_day is not None else None,
                 source_api,
                 ingested_at_utc,
             )
@@ -381,11 +450,12 @@ def upsert_weather(conn: psycopg.Connection, hourly_rows: list[tuple], daily_row
                 weather_code, weather_condition, cloud_cover_pct, pressure_msl_hpa,
                 wind_speed_kmh, wind_gusts_kmh, is_day,
                 comfort_band, wind_dispersion_tier, precip_tier, is_forecast,
-                ecb_usd_per_eur, openaq_nyc_pm25_ugm3, source_api, ingested_at_utc
+                ecb_usd_per_eur, openaq_nyc_pm25_ugm3, openaq_active_sensors, pm25_epa_category,
+                source_api, ingested_at_utc
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s
             )
             ON CONFLICT (observed_at) DO UPDATE SET
                 temperature_2m_c = EXCLUDED.temperature_2m_c,
@@ -408,6 +478,8 @@ def upsert_weather(conn: psycopg.Connection, hourly_rows: list[tuple], daily_row
                 is_forecast = EXCLUDED.is_forecast,
                 ecb_usd_per_eur = COALESCE(EXCLUDED.ecb_usd_per_eur, nyc_weather_hourly.ecb_usd_per_eur),
                 openaq_nyc_pm25_ugm3 = COALESCE(EXCLUDED.openaq_nyc_pm25_ugm3, nyc_weather_hourly.openaq_nyc_pm25_ugm3),
+                openaq_active_sensors = COALESCE(EXCLUDED.openaq_active_sensors, nyc_weather_hourly.openaq_active_sensors),
+                pm25_epa_category = COALESCE(EXCLUDED.pm25_epa_category, nyc_weather_hourly.pm25_epa_category),
                 source_api = EXCLUDED.source_api,
                 ingested_at_utc = EXCLUDED.ingested_at_utc;
             """,
@@ -421,10 +493,11 @@ def upsert_weather(conn: psycopg.Connection, hourly_rows: list[tuple], daily_row
                 apparent_temp_max_c, apparent_temp_min_c, diurnal_temp_range_c,
                 precipitation_sum_mm, precipitation_hours,
                 wind_speed_max_kmh, wind_gusts_max_kmh, precip_tier,
-                is_forecast, ecb_usd_per_eur, source_api, ingested_at_utc
+                is_forecast, ecb_usd_per_eur, openaq_daily_pm25_ugm3, pm25_epa_category,
+                source_api, ingested_at_utc
             ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             ON CONFLICT (local_date) DO UPDATE SET
                 weather_code = EXCLUDED.weather_code,
@@ -442,6 +515,8 @@ def upsert_weather(conn: psycopg.Connection, hourly_rows: list[tuple], daily_row
                 precip_tier = EXCLUDED.precip_tier,
                 is_forecast = EXCLUDED.is_forecast,
                 ecb_usd_per_eur = COALESCE(EXCLUDED.ecb_usd_per_eur, nyc_weather_daily.ecb_usd_per_eur),
+                openaq_daily_pm25_ugm3 = COALESCE(EXCLUDED.openaq_daily_pm25_ugm3, nyc_weather_daily.openaq_daily_pm25_ugm3),
+                pm25_epa_category = COALESCE(EXCLUDED.pm25_epa_category, nyc_weather_daily.pm25_epa_category),
                 source_api = EXCLUDED.source_api,
                 ingested_at_utc = EXCLUDED.ingested_at_utc;
             """,
@@ -465,9 +540,6 @@ def run_sync(conn: psycopg.Connection, force_backfill: bool = False) -> None:
             cur.execute("SELECT COUNT(*), MIN(local_date) FROM nyc_weather_hourly;")
             existing_rows, min_date = cur.fetchone()
 
-        ecb_rate = fetch_latest_ecb_rate()
-        openaq_pm25 = fetch_latest_openaq_pm25()
-
         need_backfill = force_backfill or existing_rows == 0 or (
             min_date is not None and min_date > date.fromisoformat(BACKFILL_START_DATE)
         )
@@ -487,8 +559,8 @@ def run_sync(conn: psycopg.Connection, force_backfill: bool = False) -> None:
                         "timezone": "America/New_York",
                     },
                 )
-                ah = parse_hourly_rows(arch, "open-meteo-archive", now_ny, started_utc, None, None)
-                ad = parse_daily_rows(arch, "open-meteo-archive", today_ny, started_utc, None)
+                ah = parse_hourly_rows(arch, "open-meteo-archive", now_ny, started_utc, {}, {})
+                ad = parse_daily_rows(arch, "open-meteo-archive", today_ny, started_utc, {}, {})
                 upsert_weather(conn, ah, ad)
                 hourly_count += len(ah)
                 daily_count += len(ad)
@@ -499,15 +571,35 @@ def run_sync(conn: psycopg.Connection, force_backfill: bool = False) -> None:
             {
                 "latitude": NYC_LAT,
                 "longitude": NYC_LON,
-                "past_days": 3,
+                "past_days": 7,
                 "forecast_days": 2,
                 "hourly": HOURLY_VARS,
                 "daily": DAILY_VARS,
                 "timezone": "America/New_York",
             },
         )
-        fh = parse_hourly_rows(fcst, "open-meteo-forecast", now_ny, started_utc, ecb_rate, openaq_pm25)
-        fd = parse_daily_rows(fcst, "open-meteo-forecast", today_ny, started_utc, ecb_rate)
+        recent_dates = [today_ny - timedelta(days=i) for i in range(8)]
+        ecb_fx_map = fetch_ecb_fx_map(recent_dates)
+        openaq_hourly_map = fetch_openaq_hourly_map(
+            started_utc - timedelta(days=7),
+            started_utc,
+        )
+        by_day_pm25: dict[date, list[float]] = {}
+        for ts_utc, (pm_val, _) in openaq_hourly_map.items():
+            by_day_pm25.setdefault(ts_utc.astimezone(NYC_TZ).date(), []).append(pm_val)
+        openaq_daily_map = {
+            d: round(sum(vals) / len(vals), 2)
+            for d, vals in by_day_pm25.items()
+            if vals
+        }
+
+        ecb_rate = ecb_fx_map.get(today_ny)
+        if openaq_hourly_map:
+            latest_ts = max(openaq_hourly_map)
+            openaq_pm25 = openaq_hourly_map[latest_ts][0]
+
+        fh = parse_hourly_rows(fcst, "open-meteo-forecast", now_ny, started_utc, ecb_fx_map, openaq_hourly_map)
+        fd = parse_daily_rows(fcst, "open-meteo-forecast", today_ny, started_utc, ecb_fx_map, openaq_daily_map)
         upsert_weather(conn, fh, fd)
         hourly_count += len(fh)
         daily_count += len(fd)
