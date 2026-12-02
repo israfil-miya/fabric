@@ -749,6 +749,114 @@ def seed_fabric_gold_daily(conn: psycopg.Connection) -> int:
     return len(rows)
 
 
+def enrich_historical_from_seed(conn: psycopg.Connection) -> None:
+    """Backfill historical OpenAQ PM2.5 and ECB FX onto 2025-01..2026-09 weather rows."""
+    seed_dir = os.path.join(os.path.dirname(__file__), "seed_data")
+    aq_hourly_path = os.path.join(seed_dir, "fact_air_quality_hourly_citywide.csv")
+    fx_path = os.path.join(seed_dir, "fact_fx_daily.csv")
+
+    if os.path.exists(aq_hourly_path):
+        aq_rows = []
+        with open(aq_hourly_path, "r", encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                pm = _opt_float(r.get("hourly_network_mean_pm25"))
+                if pm is None:
+                    continue
+                aq_rows.append(
+                    (
+                        date.fromisoformat(r["local_date"]),
+                        int(r["local_hour"]),
+                        round(pm, 2),
+                        int(r["available_sensor_count"]),
+                        classify_pm25_epa(pm),
+                    )
+                )
+        if aq_rows:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TEMP TABLE tmp_aq_hourly (
+                        local_date DATE,
+                        local_hour SMALLINT,
+                        pm25 DOUBLE PRECISION,
+                        sensors INTEGER,
+                        epa_cat TEXT
+                    ) ON COMMIT DROP;
+                    """
+                )
+                cur.executemany(
+                    "INSERT INTO tmp_aq_hourly VALUES (%s, %s, %s, %s, %s);",
+                    aq_rows,
+                )
+                cur.execute(
+                    """
+                    UPDATE nyc_weather_hourly AS w
+                    SET openaq_nyc_pm25_ugm3 = t.pm25,
+                        openaq_active_sensors = t.sensors,
+                        pm25_epa_category = t.epa_cat
+                    FROM tmp_aq_hourly AS t
+                    WHERE w.local_date = t.local_date
+                      AND w.local_hour = t.local_hour
+                      AND w.openaq_nyc_pm25_ugm3 IS NULL;
+                    """
+                )
+                updated_aq = cur.rowcount
+            conn.commit()
+            print(f"Enriched historical nyc_weather_hourly PM2.5: {updated_aq} rows updated")
+
+    if os.path.exists(fx_path):
+        fx_rows = []
+        with open(fx_path, "r", encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("currency_pair") == "EUR/USD" and r.get("full_date"):
+                    rate = _opt_float(r.get("usd_per_eur_rate"))
+                    if rate is not None:
+                        fx_rows.append((date.fromisoformat(r["full_date"]), rate))
+        if fx_rows:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "CREATE TEMP TABLE tmp_fx (local_date DATE, rate DOUBLE PRECISION) ON COMMIT DROP;"
+                )
+                cur.executemany("INSERT INTO tmp_fx VALUES (%s, %s);", fx_rows)
+                cur.execute(
+                    """
+                    UPDATE nyc_weather_hourly AS w
+                    SET ecb_usd_per_eur = f.rate
+                    FROM tmp_fx AS f
+                    WHERE w.local_date = f.local_date
+                      AND w.ecb_usd_per_eur IS NULL;
+                    """
+                )
+                cur.execute(
+                    """
+                    UPDATE nyc_weather_daily AS d
+                    SET ecb_usd_per_eur = f.rate
+                    FROM tmp_fx AS f
+                    WHERE d.local_date = f.local_date
+                      AND d.ecb_usd_per_eur IS NULL;
+                    """
+                )
+            conn.commit()
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE nyc_weather_daily AS d
+            SET openaq_daily_pm25_ugm3 = g.network_mean_pm25,
+                pm25_epa_category = CASE
+                    WHEN g.network_mean_pm25 <= 9.0 THEN 'Good (<=9.0)'
+                    WHEN g.network_mean_pm25 <= 35.4 THEN 'Moderate (9.1-35.4)'
+                    ELSE 'Unhealthy (>35.4)'
+                END
+            FROM fabric_gold_daily AS g
+            WHERE d.local_date = g.local_date
+              AND g.network_mean_pm25 IS NOT NULL
+              AND d.openaq_daily_pm25_ugm3 IS NULL;
+            """
+        )
+    conn.commit()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Periodic enriched NYC weather sync to TimescaleDB.")
     parser.add_argument("--once", action="store_true", help="Run one sync cycle and exit.")
@@ -760,13 +868,18 @@ def main() -> None:
         seed_fabric_gold_daily(conn)
         if args.once:
             run_sync(conn, force_backfill=args.backfill)
+            enrich_historical_from_seed(conn)
             return
 
         first = args.backfill
+        seeded_enriched = False
         while not _STOP_REQUESTED:
             try:
                 run_sync(conn, force_backfill=first)
                 first = False
+                if not seeded_enriched:
+                    enrich_historical_from_seed(conn)
+                    seeded_enriched = True
             except Exception as exc:
                 print(f"Sync failed (will retry next interval): {exc}", file=sys.stderr)
             for _ in range(SYNC_INTERVAL_SECONDS):
