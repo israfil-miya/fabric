@@ -13,6 +13,8 @@ venv/
 **/uncommitted/
 gx/uncommitted/
 
-# Export staging files
+# Export staging and large data files
 integrations/**/exports/*.json
 !integrations/**/exports/.gitkeep
+integrations/data/*.parquet
+integrations/data/*.zip

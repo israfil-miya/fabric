@@ -1,0 +1,14 @@
+services:
+  gx_discord_bot:
+    build:
+      context: .
+      dockerfile: great-expectations-bot/Dockerfile
+    restart: unless-stopped
+    environment:
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:?Set DISCORD_BOT_TOKEN in Coolify or .env}
+      DISCORD_ALLOWED_CHANNEL_IDS: ${DISCORD_ALLOWED_CHANNEL_IDS:-}
+      TSDB_HOST: ${TSDB_HOST:-}
+      TSDB_PORT: ${TSDB_PORT:-5432}
+      TSDB_DB: ${TSDB_DB:-nyc_analytics}
+      TSDB_USER: ${TSDB_USER:-postgres}
+      TSDB_PASSWORD: ${TSDB_PASSWORD:-}

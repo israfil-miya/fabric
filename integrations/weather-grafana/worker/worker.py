@@ -167,6 +167,26 @@ def ensure_schema(conn: psycopg.Connection) -> None:
         )
         cur.execute(
             """
+            CREATE TABLE IF NOT EXISTS fabric_gold_daily (
+                local_date DATE NOT NULL PRIMARY KEY,
+                date_key INTEGER NOT NULL,
+                trip_count BIGINT NOT NULL,
+                revenue_trip_count BIGINT NOT NULL,
+                total_amount_usd DOUBLE PRECISION NOT NULL,
+                net_total_amount_usd DOUBLE PRECISION NOT NULL,
+                zero_distance_trips BIGINT NOT NULL,
+                zero_distance_pct DOUBLE PRECISION,
+                avg_distance_miles DOUBLE PRECISION,
+                network_mean_pm25 DOUBLE PRECISION,
+                eligible_sensor_count BIGINT NOT NULL,
+                usd_per_eur_rate DOUBLE PRECISION,
+                eur_per_usd_rate DOUBLE PRECISION,
+                loaded_at_utc TIMESTAMPTZ NOT NULL
+            );
+            """
+        )
+        cur.execute(
+            """
             CREATE TABLE IF NOT EXISTS weather_sync_log (
                 run_id BIGSERIAL PRIMARY KEY,
                 run_started_utc TIMESTAMPTZ NOT NULL,
@@ -650,6 +670,85 @@ def wait_for_db() -> psycopg.Connection:
     raise RuntimeError("Could not connect to TimescaleDB after 30 attempts.")
 
 
+def _opt_float(val: str | None) -> float | None:
+    if val is None or val.strip() == "":
+        return None
+    return float(val)
+
+
+def seed_fabric_gold_daily(conn: psycopg.Connection) -> int:
+    seed_dir = os.path.join(os.path.dirname(__file__), "seed_data")
+    fact_path = os.path.join(seed_dir, "fact_taxi_air_quality_daily.csv")
+    fx_path = os.path.join(seed_dir, "fact_fx_daily.csv")
+    if not os.path.exists(fact_path):
+        return 0
+
+    fx_by_dk: dict[int, tuple[float | None, float | None]] = {}
+    if os.path.exists(fx_path):
+        with open(fx_path, "r", encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                if r.get("currency_pair") == "EUR/USD" and r.get("date_key"):
+                    fx_by_dk[int(r["date_key"])] = (
+                        _opt_float(r.get("usd_per_eur_rate")),
+                        _opt_float(r.get("eur_per_usd_rate")),
+                    )
+
+    now_utc = datetime.now(timezone.utc)
+    rows = []
+    with open(fact_path, "r", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            dk = int(r["date_key"])
+            d_str = f"{dk // 10000:04d}-{(dk // 100) % 100:02d}-{dk % 100:02d}"
+            usd_per_eur, eur_per_usd = fx_by_dk.get(dk, (None, None))
+            rows.append(
+                (
+                    date.fromisoformat(d_str),
+                    dk,
+                    int(r["trip_count"]),
+                    int(r["revenue_trip_count"]),
+                    float(r["total_amount_usd"]),
+                    float(r["net_total_amount_usd"]),
+                    int(r["zero_distance_trips"]),
+                    _opt_float(r.get("zero_distance_pct")),
+                    _opt_float(r.get("avg_distance_miles")),
+                    _opt_float(r.get("network_mean_pm25")),
+                    int(r["eligible_sensor_count"]),
+                    usd_per_eur,
+                    eur_per_usd,
+                    now_utc,
+                )
+            )
+
+    with conn.cursor() as cur:
+        cur.executemany(
+            """
+            INSERT INTO fabric_gold_daily (
+                local_date, date_key, trip_count, revenue_trip_count,
+                total_amount_usd, net_total_amount_usd, zero_distance_trips,
+                zero_distance_pct, avg_distance_miles, network_mean_pm25,
+                eligible_sensor_count, usd_per_eur_rate, eur_per_usd_rate, loaded_at_utc
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (local_date) DO UPDATE SET
+                trip_count = EXCLUDED.trip_count,
+                revenue_trip_count = EXCLUDED.revenue_trip_count,
+                total_amount_usd = EXCLUDED.total_amount_usd,
+                net_total_amount_usd = EXCLUDED.net_total_amount_usd,
+                zero_distance_trips = EXCLUDED.zero_distance_trips,
+                zero_distance_pct = EXCLUDED.zero_distance_pct,
+                avg_distance_miles = EXCLUDED.avg_distance_miles,
+                network_mean_pm25 = EXCLUDED.network_mean_pm25,
+                eligible_sensor_count = EXCLUDED.eligible_sensor_count,
+                usd_per_eur_rate = EXCLUDED.usd_per_eur_rate,
+                eur_per_usd_rate = EXCLUDED.eur_per_usd_rate,
+                loaded_at_utc = EXCLUDED.loaded_at_utc;
+            """,
+            rows,
+        )
+    conn.commit()
+    print(f"Seeded fabric_gold_daily: {len(rows)} historical rows")
+    return len(rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Periodic enriched NYC weather sync to TimescaleDB.")
     parser.add_argument("--once", action="store_true", help="Run one sync cycle and exit.")
@@ -658,6 +757,7 @@ def main() -> None:
 
     with wait_for_db() as conn:
         ensure_schema(conn)
+        seed_fabric_gold_daily(conn)
         if args.once:
             run_sync(conn, force_backfill=args.backfill)
             return

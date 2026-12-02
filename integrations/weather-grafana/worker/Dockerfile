@@ -5,5 +5,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY worker.py .
+COPY seed_data ./seed_data
 
 CMD ["python", "-u", "worker.py"]

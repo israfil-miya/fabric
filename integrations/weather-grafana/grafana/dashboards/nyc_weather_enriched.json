@@ -334,6 +334,60 @@
       ],
       "title": "Periodic Weather Sync Job Log",
       "type": "table"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Mean Temp (°C)" },
+            "properties": [
+              { "id": "unit", "value": "celsius" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.fillOpacity", "value": 0 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 36 },
+      "id": 15,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT (g.local_date::timestamp AT TIME ZONE 'America/New_York') AS time, g.trip_count AS \"Daily Taxi Trips\", w.temp_mean_c AS \"Mean Temp (°C)\" FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) WHERE $__timeFilter(g.local_date::timestamp AT TIME ZONE 'America/New_York') ORDER BY g.local_date;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fabric Gold History: Daily Taxi Trips vs. Mean Temp (Switch time range to 2025-01..2026-09)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "fieldConfig": {
+        "defaults": { "unit": "short" },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Avg Gold PM2.5 (µg/m³)" },
+            "properties": [{ "id": "unit", "value": "µg/m³" }]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 36 },
+      "id": 16,
+      "options": { "orientation": "horizontal", "showValue": "always" },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT w.precip_tier AS \"Precipitation Tier\", ROUND(AVG(g.trip_count)::numeric, 0) AS \"Avg Daily Trips\", ROUND(AVG(g.network_mean_pm25)::numeric, 2) AS \"Avg Gold PM2.5 (µg/m³)\" FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) GROUP BY w.precip_tier ORDER BY \"Avg Daily Trips\" DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Fabric Gold History (638 Days): Taxi Trips & PM2.5 by Rain Tier",
+      "type": "barchart"
     }
   ],
   "refresh": "1m",
