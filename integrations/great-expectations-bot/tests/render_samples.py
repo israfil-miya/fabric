@@ -370,9 +370,11 @@ def run_assertions() -> dict[str, dict]:
         assert "expect_" not in raw_text, f"Raw expect_ leaked in non-verbose {key}: {raw_text}"
         outputs[key] = d
 
-        # Also validate verbose embed stays within limits
+        # Also validate verbose embed stays within limits and keeps human-readable output
         v_embed, _ = build_discord_report(res, verbose=True)
-        _assert_embed_limits(v_embed.to_dict())
+        v_dict = v_embed.to_dict()
+        _assert_embed_limits(v_dict)
+        assert "expect_" not in json.dumps(v_dict), f"Raw expect_ leaked in verbose {key}"
 
         if key == "d_oversized_failure":
             assert attachment is not None, "Expected .txt overflow attachment for oversized case"

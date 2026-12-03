@@ -368,24 +368,25 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
 
     if verbose:
         for rep in [*failing_reports, *passing_reports]:
-            lines = [f"`{rep.name}` ({rep.row_count:,} rows, {rep.passed_checks}/{rep.total_checks} checks passed)"]
+            lines = [f"`{rep.name}`"]
             for chk in rep.checks:
                 if not chk.success:
-                    lines.append(_format_failed_check(rep, chk, result, verbose=True))
+                    lines.append(_format_failed_check(rep, chk, result, verbose=False))
                     if chk.sample_failures:
                         remaining_budget = max(80, EMBED_FIELD_VALUE_LIMIT - len("\n".join(lines)) - 30)
                         collapsed, was_cut = collapse_date_ranges(chk.sample_failures, max_chars=remaining_budget)
                         truncated = truncated or was_cut
                         lines.append(f"Dates/values: {collapsed}")
                 elif chk.expectation_type in METRIC_EXPECTATION_TYPES:
-                    lines.append(_format_metric_line(chk, include_debug_type=True))
+                    lines.append(_format_metric_line(chk, include_debug_type=False))
             val_text = "\n".join(lines)
             if len(val_text) > EMBED_FIELD_VALUE_LIMIT:
                 truncated = True
                 val_text = truncate_at_line(val_text, EMBED_FIELD_VALUE_LIMIT)
-            pending_fields.append((rep.name[:EMBED_FIELD_NAME_LIMIT], val_text))
+            field_title = f"{rep.row_count:,} rows · {rep.passed_checks}/{rep.total_checks} checks passed"
+            pending_fields.append((field_title[:EMBED_FIELD_NAME_LIMIT], val_text))
         for rep in skipped:
-            pending_fields.append((rep.name[:EMBED_FIELD_NAME_LIMIT], f"`{rep.name}` skipped: {rep.skipped_reason}"))
+            pending_fields.append(("Skipped table", f"`{rep.name}`: {rep.skipped_reason}"))
     elif ok:
         near_lines: list[str] = []
         for rep in passing_reports:
@@ -414,7 +415,8 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
             if len(val_text) > EMBED_FIELD_VALUE_LIMIT:
                 truncated = True
                 val_text = truncate_at_line(val_text, EMBED_FIELD_VALUE_LIMIT)
-            pending_fields.append((rep.name[:EMBED_FIELD_NAME_LIMIT], val_text))
+            fail_word = "check" if rep.failed_checks == 1 else "checks"
+            pending_fields.append((f"{rep.failed_checks} {fail_word} failed", val_text))
 
         if passing_reports:
             n_pass = len(passing_reports)
