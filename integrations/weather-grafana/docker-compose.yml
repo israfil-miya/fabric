@@ -38,6 +38,7 @@ services:
     restart: unless-stopped
     environment:
       ENABLE_METRICS: "true"
+      AUTH_TOKEN: ${GF_RENDERER_TOKEN:-nyc_analytics_render_token_2026}
     expose:
       - "8081"
 
@@ -56,6 +57,7 @@ services:
       GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://localhost:3000}
       GF_RENDERING_SERVER_URL: http://renderer:8081/render
       GF_RENDERING_CALLBACK_URL: http://grafana:3000/
+      GF_RENDERING_RENDERER_TOKEN: ${GF_RENDERER_TOKEN:-nyc_analytics_render_token_2026}
       TSDB_DB: ${TSDB_DB:-nyc_analytics}
       TSDB_USER: ${TSDB_USER:-postgres}
       TSDB_PASSWORD: ${TSDB_PASSWORD:?Set TSDB_PASSWORD in Coolify or .env}
