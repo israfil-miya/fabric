@@ -1,0 +1,123 @@
+{
+  "type": "object",
+  "properties": {
+    "report_date": {
+      "type": "string"
+    },
+    "generated_at_utc": {
+      "type": "string"
+    },
+    "period_label": {
+      "type": "string"
+    },
+    "period_start": {
+      "type": "string"
+    },
+    "period_end": {
+      "type": "string"
+    },
+    "record_count": {
+      "type": "integer"
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "total_trips": {
+          "type": "integer"
+        },
+        "total_revenue_usd": {
+          "type": "number"
+        },
+        "total_revenue_eur": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "avg_pm25_ugm3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "avg_usd_per_eur_rate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "trip_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revenue_trip_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total_amount_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "total_amount_eur": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "net_total_amount_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_distance_miles": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "zero_distance_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "network_mean_pm25": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "eligible_sensor_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usd_per_eur_rate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -103,6 +103,7 @@ Column-level schemas and grain definitions are documented in [Data Dictionary & 
 | Analytical Notebook | Generates five visualization panels answering the core project questions | [nb_analytics_insights](nb_analytics_insights.Notebook/notebook-content.py) |
 | Fabric Warehouse | SQL database project exposing 18 star-schema and audit views | [wh_nyc_analytics](wh_nyc_analytics.Warehouse/wh_nyc_analytics.sqlproj) |
 | Technical Documentation | Schema contracts, lineage, data-quality policies, and operational notes | [Data Dictionary](docs/data_dictionary_and_lineage.md), [Governance & Quality Rules](docs/governance_and_quality_rules.md) |
+| Downstream Integrations | Grafana + TimescaleDB weather analytics, Great Expectations Discord bot, and Power Automate Dropbox export | [Weather + Grafana](integrations/weather-grafana/README.md), [Great Expectations Bot](integrations/great-expectations-bot/README.md), [Power Automate Export](integrations/power-automate-export/README.md) |
 
 ---
 
