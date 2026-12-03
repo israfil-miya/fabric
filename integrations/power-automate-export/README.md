@@ -4,8 +4,8 @@ This integration exports a normalized period JSON report from the NYC Analytics 
 
 1. Detects the newly uploaded JSON file in Dropbox
 2. Reads and parses the JSON payload
-3. Sends a formatted HTML summary email via **SMTP** (e.g., Gmail SMTP or custom domain SMTP) containing the report date in the Subject, KPI totals, and the first 5 daily rows in an HTML table
-4. Delivers a mobile push alert via **Microsoft Teams** (or the recipient's mobile mail app, replacing the retired `flowpush` connector)
+3. Sends a formatted HTML summary email via **SMTP** (e.g., Resend SMTP or Gmail SMTP) containing the report date in the Subject, KPI totals, and the first 5 daily rows in an HTML table
+4. Sends an instant mobile push alert via **Slack (`Post message (V2)`)** (Standard connector requiring no Office 365 / Teams subscription, replacing the retired `flowpush` mobile connector)
 
 ---
 
@@ -22,7 +22,7 @@ Dropbox (/nyc-analytics-reports/nyc_analytics_2026-09_<ts>.json)
    ├──▶ Data Operation - Parse JSON (parse_json_schema.json)
    ├──▶ Data Operation - Select + Create HTML table (first 5 rows)
    ├──▶ SMTP - Send Email (V3) (Subject includes report_date + period_label)
-   └──▶ Microsoft Teams - Post message in a chat or channel (or mobile mail push alert)
+   └──▶ Slack - Post message (V2) (Mobile push notification to super-admin Slack)
 ```
 
 ---
@@ -61,7 +61,7 @@ python integrations/power-automate-export/export_and_upload.py --month 2026-09 -
 python integrations/power-automate-export/export_and_upload.py --month 2026-09
 ```
 
-You can also export any month (`--month 2026-08`) or custom range (`--start-date 2026-09-01 --end-date 2026-09-15`). Run one upload **before** building the flow so `/nyc-analytics-reports` exists in Dropbox.
+You can also export any month (`--month 2026-08`) or custom multi-month range (`--start-date 2026-07-01 --end-date 2026-09-30`). Run one upload **before** building the flow so `/nyc-analytics-reports` exists in Dropbox.
 
 ---
 
@@ -113,7 +113,7 @@ Go to **Create -> Automated cloud flow**:
 > Google blocks consumer `@gmail.com` accounts on the Power Automate **Gmail** connector from running in flows alongside third-party connectors such as Dropbox, and Microsoft's **Mail (`Send an email notification (V3)`)** connector returns `401 Unauthorized` on newer Entra tenants. The **SMTP** Standard connector works cleanly alongside Dropbox with no connector restrictions.
 
 - Add action -> search **`SMTP`** -> **Send Email (V3)**.
-- Configure connection with your SMTP server (either custom domain SMTP or Gmail `smtp.gmail.com`, port `587`, **Enable SSL**: `Yes`, with an App Password).
+- Configure connection with your SMTP server (for example Resend SMTP `smtp.resend.com` or Gmail `smtp.gmail.com` with App Password, port `587` / `465`, **Enable SSL**: `Yes`).
 - **From Address** / **To Address**: sender and recipient addresses.
 - **Subject**:
   ```text
@@ -134,10 +134,15 @@ Go to **Create -> Automated cloud flow**:
   ```
 - Under **Advanced parameters**, set **Body is HTML**: **`Yes`**.
 
-### 7. Mobile Notification (Post–Aug 2026 Replacement)
-Microsoft retired the standalone Power Automate mobile app and the **`Notifications` (`flowpush`) -> `Send me a mobile notification`** action on **August 31, 2026**. Use one of these supported mobile push paths:
-- **Microsoft Teams (if your `.onmicrosoft.com` super-admin account has Teams):** Add **Microsoft Teams -> `Post message in a chat or channel`** (**Post as**: `Flow bot`, **Post in**: `Chat with Flow bot`, **Recipient**: super-admin `.onmicrosoft.com` email) so the Teams mobile app pushes an immediate alert.
-- **Mobile Mail Alert:** Keep push notifications enabled in the **Gmail** or **Outlook** mobile app for the recipient inbox so each `SMTP - Send Email (V3)` delivery surfaces an immediate notification banner on the phone.
+### 7. Action — `Post message (V2)` (Slack — Mobile Push Replacement for Retired `flowpush`)
+Microsoft retired the standalone Power Automate mobile app and the **`Notifications` (`flowpush`) -> `Send me a mobile notification`** action on **August 31, 2026**. Because bare `.onmicrosoft.com` Entra accounts without an Office 365 license also lack Microsoft Teams mailboxes, use **Slack** (a **Standard / free** Power Automate connector) for guaranteed phone push alerts:
+- Add action -> search **`Slack`** -> **Post message (V2)**.
+- Sign into your Slack workspace and select your alert channel (e.g., `#admin-alerts`).
+- Set **Message Text** using Dynamic Content from `Parse JSON`:
+  ```text
+  NYC Analytics report @{body('Parse_JSON')?['period_label']} (@{body('Parse_JSON')?['report_date']}) uploaded to Dropbox & emailed! Total trips: @{body('Parse_JSON')?['summary']?['total_trips']}
+  ```
+- Install the **Slack** mobile app on your phone (with notifications enabled) to receive the live push alert. *(Alternatively, if your tenant has an Office 365 license, use **Microsoft Teams -> `Post message in a chat or channel`**.)*
 
 ---
 
@@ -148,6 +153,7 @@ Microsoft retired the standalone Power Automate mobile app and the **`Notificati
    ```powershell
    python integrations/power-automate-export/export_and_upload.py --month 2026-09
    ```
+   *(or pass `--start-date 2026-07-01 --end-date 2026-09-30` for a multi-month period).*
 3. Show the `.json` file landing in Dropbox `/nyc-analytics-reports`.
 4. Show Power Automate **28-day run history** -> **Succeeded** run.
-5. Show the received HTML email in Gmail (with the date in the Subject, KPI totals, and first 5 daily rows table) and the mobile push notification on your phone.
+5. Show the received HTML email (with the date in the Subject, KPI totals, and first 5 daily rows table) and the **Slack** mobile push notification arriving on your phone.
