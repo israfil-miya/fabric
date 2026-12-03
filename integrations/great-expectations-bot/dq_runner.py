@@ -12,6 +12,50 @@ import psycopg
 
 DEFAULT_DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parent.parent / "data"))
 
+STRICT_PM25_MOSTLY = 0.98
+BASELINE_PM25_MOSTLY = 0.95
+MODE_PM25_MOSTLY: dict[str, float] = {
+    "strict": STRICT_PM25_MOSTLY,
+    "baseline": BASELINE_PM25_MOSTLY,
+}
+
+EXPECTATION_LABELS: dict[str, str] = {
+    "expect_table_row_count_to_be_between": "row count",
+    "expect_column_values_to_not_be_null": "not null",
+    "expect_column_values_to_be_unique": "unique values",
+    "expect_column_values_to_be_between": "value range",
+    "expect_column_values_to_be_in_set": "allowed values",
+    "expect_column_mean_to_be_between": "mean",
+    "expect_column_median_to_be_between": "median",
+}
+
+
+def humanize_expectation_type(expectation_type: str) -> str:
+    """Return a plain-English label for an expectation type without raw 'expect_' prefixes."""
+    if expectation_type in EXPECTATION_LABELS:
+        return EXPECTATION_LABELS[expectation_type]
+    return expectation_type.removeprefix("expect_").replace("_", " ").strip()
+
+
+def describe_check(expectation_type: str, column: str | None) -> str:
+    """Return a plain-English description for a check from its type and column."""
+    if expectation_type == "expect_table_row_count_to_be_between":
+        return "row count is within allowed range"
+    if expectation_type == "expect_column_values_to_not_be_null" and column:
+        return f"{column} is not null"
+    if expectation_type == "expect_column_values_to_be_unique" and column:
+        return f"{column} values are unique"
+    if expectation_type == "expect_column_values_to_be_between" and column:
+        return f"{column} is within allowed range"
+    if expectation_type == "expect_column_values_to_be_in_set" and column:
+        return f"{column} values are in allowed set"
+    if expectation_type == "expect_column_mean_to_be_between" and column:
+        return f"{column} mean"
+    if expectation_type == "expect_column_median_to_be_between" and column:
+        return f"{column} median"
+    label = humanize_expectation_type(expectation_type)
+    return f"{column} {label}".strip() if column else label
+
 
 @dataclass
 class CheckResult:
@@ -20,6 +64,15 @@ class CheckResult:
     success: bool
     summary: str
     sample_failures: list[str] = field(default_factory=list)
+    description: str = ""
+    min_value: float | int | None = None
+    max_value: float | int | None = None
+    mostly: float | None = None
+    value_set: list[Any] | None = None
+    observed_value: float | int | None = None
+    unexpected_count: int | None = None
+    unexpected_percent: float | None = None
+    element_count: int | None = None
 
 
 @dataclass
@@ -71,7 +124,14 @@ def _run_pandas_suite(
     for evr in validation.results:
         cfg = evr.expectation_config
         exp_type = cfg.type
-        col = cfg.kwargs.get("column")
+        kwargs = cfg.kwargs or {}
+        col = kwargs.get("column")
+        min_value = kwargs.get("min_value")
+        max_value = kwargs.get("max_value")
+        mostly = kwargs.get("mostly")
+        raw_value_set = kwargs.get("value_set")
+        value_set = list(raw_value_set) if raw_value_set is not None else None
+
         res = evr.result or {}
         ok = bool(evr.success)
         if ok:
@@ -79,23 +139,26 @@ def _run_pandas_suite(
         else:
             failed += 1
 
-        if "observed_value" in res and res["observed_value"] is not None:
-            obs = res["observed_value"]
-            obs_str = f"{obs:.4f}" if isinstance(obs, float) else str(obs)
+        observed_value = res.get("observed_value")
+        unexpected_count = int(res["unexpected_count"]) if res.get("unexpected_count") is not None else None
+        unexpected_percent = float(res["unexpected_percent"]) if res.get("unexpected_percent") is not None else None
+        element_count = int(res["element_count"]) if res.get("element_count") is not None else len(df)
+
+        if observed_value is not None:
+            obs_str = f"{observed_value:.4f}" if isinstance(observed_value, float) else str(observed_value)
             summary = f"observed={obs_str}"
-        elif "unexpected_count" in res:
-            u_cnt = int(res.get("unexpected_count") or 0)
-            u_pct = float(res.get("unexpected_percent") or 0.0)
-            summary = f"unexpected={u_cnt} ({u_pct:.2f}%)"
+        elif unexpected_count is not None:
+            u_pct = unexpected_percent or 0.0
+            summary = f"unexpected={unexpected_count} ({u_pct:.2f}%)"
         else:
             summary = "passed" if ok else "failed"
 
         samples: list[str] = []
         if not ok:
             if df_context_notes and col in df_context_notes:
-                samples = df_context_notes[col][:8]
+                samples = list(df_context_notes[col])
             elif res.get("partial_unexpected_list"):
-                samples = [str(x) for x in res["partial_unexpected_list"][:6]]
+                samples = [str(x) for x in res["partial_unexpected_list"]]
 
         checks.append(
             CheckResult(
@@ -104,6 +167,15 @@ def _run_pandas_suite(
                 success=ok,
                 summary=summary,
                 sample_failures=samples,
+                description=describe_check(exp_type, col),
+                min_value=min_value,
+                max_value=max_value,
+                mostly=mostly,
+                value_set=value_set,
+                observed_value=observed_value,
+                unexpected_count=unexpected_count,
+                unexpected_percent=unexpected_percent,
+                element_count=element_count,
             )
         )
 
@@ -148,7 +220,7 @@ def validate_air_quality(data_dir: Path, mode: str) -> list[SuiteReport]:
     reports.append(_run_pandas_suite("fact_air_quality_daily_sensor", sensor_df, sensor_exp))
 
     city_df = _load_csv(data_dir, "fact_air_quality_daily_citywide.csv")
-    pm25_mostly = 0.98 if mode == "strict" else 0.95
+    pm25_mostly = MODE_PM25_MOSTLY[mode]
     null_pm_dates = (
         city_df.loc[city_df["network_mean_pm25"].isna(), "local_date"]
         .astype(str)
@@ -298,6 +370,7 @@ def run_dq_checks(target: str = "all", mode: str = "strict", data_dir: Path | No
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "target": target,
         "mode": mode,
+        "mode_thresholds": dict(MODE_PM25_MOSTLY),
         "overall_success": failed_checks == 0,
         "total_checks": total_checks,
         "passed_checks": passed_checks,
@@ -328,9 +401,15 @@ def format_text_summary(result: dict[str, Any]) -> str:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run Great Expectations checks on NYC analytics datasets.")
+    strict_tol = round((1.0 - STRICT_PM25_MOSTLY) * 100)
+    base_tol = round((1.0 - BASELINE_PM25_MOSTLY) * 100)
+    parser = argparse.ArgumentParser(description="Run data quality checks on NYC analytics datasets.")
     parser.add_argument("--target", default="all", help="all, taxi, air_quality, fx, audit, or weather")
-    parser.add_argument("--mode", default="strict", help="strict (98% PM2.5 SLA) or baseline (95% PM2.5 SLA)")
+    parser.add_argument(
+        "--mode",
+        default="strict",
+        help=f"strict ({strict_tol}%% PM2.5 null tolerance) or baseline ({base_tol}%% PM2.5 null tolerance)",
+    )
     parser.add_argument("--json", action="store_true", help="Print JSON summary")
     args = parser.parse_args()
 
