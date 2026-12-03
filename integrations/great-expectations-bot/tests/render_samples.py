@@ -22,9 +22,9 @@ from bot import (  # noqa: E402
     EMBED_TITLE_LIMIT,
     EMBED_TOTAL_LIMIT,
     DQActionView,
-    LegacyWeatherButtonView,
     build_discord_embed,
     build_discord_report,
+    build_report_view,
     collapse_date_ranges,
 )
 from dq_runner import (  # noqa: E402
@@ -341,9 +341,14 @@ async def _assert_views() -> None:
     assert all("SLA" not in (b.label or "") for b in buttons)
     assert "2%" in (buttons[0].label or "") and "5%" in (buttons[1].label or "")
 
-    legacy = LegacyWeatherButtonView()
-    legacy_ids = [c.custom_id for c in legacy.children if isinstance(c, discord.ui.Button)]
-    assert legacy_ids == ["dq_weather_btn"]
+    assert build_report_view(sample_all_pass_baseline()) is not None
+    assert build_report_view(sample_weather_only()) is None
+    taxi_only = {
+        "target": "taxi",
+        "mode": "strict",
+        "reports": [_passing_other_tables()[0]],
+    }
+    assert build_report_view(taxi_only) is None
 
 
 def run_assertions() -> dict[str, dict]:

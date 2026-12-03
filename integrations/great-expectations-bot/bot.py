@@ -457,6 +457,15 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
     return embed, attachment_text
 
 
+def _has_citywide_suite(result: dict[str, Any]) -> bool:
+    return any(r.name == "fact_air_quality_daily_citywide" for r in result.get("reports", []))
+
+
+def build_report_view(result: dict[str, Any]) -> discord.ui.View | None:
+    """Attach mode re-run buttons only when PM2.5 null-tolerance mode applies to the run."""
+    return DQActionView() if _has_citywide_suite(result) else None
+
+
 def build_discord_embed(result: dict[str, Any], verbose: bool = False) -> discord.Embed:
     """Return only the formatted Discord embed for a DQ result dict."""
     embed, _ = build_discord_report(result, verbose=verbose)
@@ -490,7 +499,7 @@ async def _run_and_send_interaction(
     try:
         result = await asyncio.to_thread(run_dq_checks, target, mode)
         embed, attachment_text = build_discord_report(result, verbose=verbose)
-        view = None if result["target"] == "weather" else DQActionView()
+        view = build_report_view(result)
         send_kwargs: dict[str, Any] = {"embed": embed}
         if view is not None:
             send_kwargs["view"] = view
@@ -502,6 +511,20 @@ async def _run_and_send_interaction(
             await _retire_clicked_view(interaction)
     except Exception as exc:
         await interaction.followup.send(f"Data quality run failed: {exc}")
+
+
+def _extract_button_target(interaction: discord.Interaction) -> str:
+    """Recover target ('all', 'air_quality', or 'aq') from the clicked embed description."""
+    try:
+        if interaction.message and interaction.message.embeds:
+            desc = interaction.message.embeds[0].description or ""
+            if desc.startswith("Target: "):
+                candidate = desc.removeprefix("Target: ").split(" ", 1)[0].strip().lower()
+                if candidate in ("all", "air_quality", "aq"):
+                    return candidate
+    except Exception:
+        pass
+    return "all"
 
 
 class DQActionView(discord.ui.View):
@@ -518,7 +541,8 @@ class DQActionView(discord.ui.View):
         custom_id="dq_strict_btn",
     )
     async def strict_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await _run_and_send_interaction(interaction, "all", "strict", from_button=True)
+        target = _extract_button_target(interaction)
+        await _run_and_send_interaction(interaction, target, "strict", from_button=True)
 
     @discord.ui.button(
         label="Re-run baseline",
@@ -526,28 +550,13 @@ class DQActionView(discord.ui.View):
         custom_id="dq_base_btn",
     )
     async def base_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await _run_and_send_interaction(interaction, "all", "baseline", from_button=True)
-
-
-class LegacyWeatherButtonView(discord.ui.View):
-    """Keeps the legacy dq_weather_btn custom_id active for older messages already in Discord."""
-
-    def __init__(self):
-        super().__init__(timeout=None)
-
-    @discord.ui.button(
-        label="Check Live Weather",
-        style=discord.ButtonStyle.secondary,
-        custom_id="dq_weather_btn",
-    )
-    async def weather_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
-        await _run_and_send_interaction(interaction, "weather", "strict", from_button=True)
+        target = _extract_button_target(interaction)
+        await _run_and_send_interaction(interaction, target, "baseline", from_button=True)
 
 
 @bot.event
 async def on_ready():
     bot.add_view(DQActionView())
-    bot.add_view(LegacyWeatherButtonView())
     try:
         synced = await bot.tree.sync()
         print(f"Logged in as {bot.user} | Synced {len(synced)} slash commands")
@@ -585,7 +594,7 @@ async def dq_prefix(ctx: commands.Context, *args: str):
         try:
             result = await asyncio.to_thread(run_dq_checks, target, mode)
             embed, attachment_text = build_discord_report(result, verbose=verbose)
-            view = None if result["target"] == "weather" else DQActionView()
+            view = build_report_view(result)
             reply_kwargs: dict[str, Any] = {"embed": embed}
             if view is not None:
                 reply_kwargs["view"] = view
