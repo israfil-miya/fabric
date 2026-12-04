@@ -336,7 +336,7 @@
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "description": "Observed hourly total precipitation (Open-Meteo).",
+      "description": "Observed total precipitation (Open-Meteo) summed per Grafana interval (hourly on short ranges, daily on multi-year ranges).",
       "fieldConfig": {
         "defaults": {
           "custom": { "drawStyle": "bars", "fillOpacity": 65, "lineWidth": 1 },
@@ -347,48 +347,70 @@
       },
       "gridPos": { "h": 6, "w": 12, "x": 0, "y": 19 },
       "id": 18,
-      "options": { "legend": { "displayMode": "hidden", "placement": "bottom" }, "tooltip": { "mode": "single" } },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, precipitation_mm AS \"Precipitation (mm)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast ORDER BY observed_at;",
+          "rawSql": "SELECT $__timeGroup(observed_at, $__interval) AS time, ROUND(SUM(precipitation_mm)::numeric, 1) AS \"Precipitation (mm)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY 1 ORDER BY 1;",
           "refId": "A"
         }
       ],
-      "title": "Precipitation, hourly (mm)",
+      "title": "Precipitation (mm)",
       "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "description": "Daily mean relative humidity and cloud cover over observed hours (aggregated to daily means to avoid saturated 0-100% hourly overlap).",
+      "description": "Daily mean relative humidity over observed hours.",
       "fieldConfig": {
         "defaults": {
-          "custom": { "fillOpacity": 0, "lineWidth": 2 },
+          "color": { "fixedColor": "green", "mode": "fixed" },
+          "custom": { "fillOpacity": 10, "lineWidth": 2 },
           "decimals": 1,
           "max": 100,
           "min": 0,
           "unit": "percent"
-        },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Cloud cover, daily mean (%)" },
-            "properties": [{ "id": "custom.lineStyle", "value": { "dash": [6, 4], "fill": "dash" } }]
-          }
-        ]
+        }
       },
-      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 19 },
+      "gridPos": { "h": 3, "w": 12, "x": 12, "y": 19 },
       "id": 11,
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT (local_date::timestamp AT TIME ZONE 'America/New_York') AS time, ROUND(AVG(relative_humidity_pct)::numeric, 1) AS \"Humidity, daily mean (%)\", ROUND(AVG(cloud_cover_pct)::numeric, 1) AS \"Cloud cover, daily mean (%)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY local_date ORDER BY local_date;",
+          "rawSql": "SELECT (local_date::timestamp AT TIME ZONE 'America/New_York') AS time, ROUND(AVG(relative_humidity_pct)::numeric, 1) AS \"Humidity, daily mean (%)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY local_date ORDER BY local_date;",
           "refId": "A"
         }
       ],
-      "title": "Relative humidity and cloud cover, daily mean (%)",
+      "title": "Relative humidity, daily mean (%)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Daily mean cloud cover over observed hours.",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "fixedColor": "yellow", "mode": "fixed" },
+          "custom": { "fillOpacity": 10, "lineWidth": 2 },
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        }
+      },
+      "gridPos": { "h": 3, "w": 12, "x": 12, "y": 22 },
+      "id": 24,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single" } },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT (local_date::timestamp AT TIME ZONE 'America/New_York') AS time, ROUND(AVG(cloud_cover_pct)::numeric, 1) AS \"Cloud cover, daily mean (%)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY local_date ORDER BY local_date;",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud cover, daily mean (%)",
       "type": "timeseries"
     },
     {
@@ -532,9 +554,11 @@
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "description": "Hourly OpenAQ PM2.5 vs 10 m wind speed scatter over the selected range (excluding forecasts).",
+      "description": "Hourly OpenAQ PM2.5 vs 10 m wind speed scatter over the selected range (excluding forecasts; capped at most recent 2,500 hours in range).",
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": { "pointSize": { "fixed": 4 }, "show": "points" }
+        },
         "overrides": [
           { "matcher": { "id": "byName", "options": "Wind speed (km/h)" }, "properties": [{ "id": "unit", "value": "velocitykmh" }, { "id": "decimals", "value": 1 }] },
           { "matcher": { "id": "byName", "options": "PM2.5 (µg/m³)" }, "properties": [{ "id": "unit", "value": "µg/m³" }, { "id": "decimals", "value": 2 }] }
@@ -543,24 +567,16 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
       "id": 20,
       "options": {
-        "legend": { "displayMode": "hidden", "placement": "bottom" },
-        "series": [
-          {
-            "pointColor": { "fixed": "blue" },
-            "pointSize": { "fixed": 4 },
-            "show": "points",
-            "x": "Wind speed (km/h)",
-            "y": "PM2.5 (µg/m³)"
-          }
-        ],
-        "seriesMapping": "manual",
+        "dims": { "exclude": [] },
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "seriesMapping": "auto",
         "tooltip": { "mode": "single" }
       },
       "targets": [
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT wind_speed_kmh AS \"Wind speed (km/h)\", openaq_nyc_pm25_ugm3 AS \"PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL AND wind_speed_kmh IS NOT NULL ORDER BY observed_at;",
+          "rawSql": "SELECT ROUND(wind_speed_kmh::numeric, 1) AS \"Wind speed (km/h)\", ROUND(openaq_nyc_pm25_ugm3::numeric, 2) AS \"PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL AND wind_speed_kmh IS NOT NULL ORDER BY observed_at DESC LIMIT 2500;",
           "refId": "A"
         }
       ],
