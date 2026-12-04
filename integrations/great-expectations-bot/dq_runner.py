@@ -193,7 +193,7 @@ def _run_pandas_suite(
 def validate_taxi(data_dir: Path) -> SuiteReport:
     df = _load_csv(data_dir, "fact_taxi_daily.csv")
     expectations = [
-        gx.expectations.ExpectTableRowCountToBeBetween(min_value=150, max_value=1000),
+        gx.expectations.ExpectTableRowCountToBeBetween(min_value=150, max_value=2000),
         gx.expectations.ExpectColumnValuesToNotBeNull(column="date_key"),
         gx.expectations.ExpectColumnValuesToBeUnique(column="date_key"),
         gx.expectations.ExpectColumnValuesToBeBetween(column="trip_count", min_value=10000, max_value=300000),

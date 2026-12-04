@@ -4,7 +4,7 @@ Runs Great Expectations (`1.x`) validation suites over your exported Fabric Gold
 
 ## Discord Commands
 
-- `!dq` (or `!dq strict`): Validates all datasets with a 98% PM2.5 coverage SLA (`mostly=0.98`), surfacing the 21 genuine low-coverage dates in `fact_air_quality_daily_citywide` as an explainable failure alongside passing checks.
+- `!dq` (or `!dq strict`): Validates all datasets with a 98% PM2.5 coverage SLA (`mostly=0.98`), surfacing the 24 genuine low-coverage dates in `fact_air_quality_daily_citywide` as an explainable failure alongside passing checks.
 - `!dq baseline`: Uses a 95% PM2.5 coverage threshold matching the 4-sensor/75% eligibility window (`100% PASS`).
 - `!dq <target>`: Run a single suite (`taxi`, `air_quality`, `fx`, `audit`, or `weather`).
 - Interactive buttons (`Strict (98% SLA)`, `Baseline (95% SLA)`, `Weather Live`) are also attached to every report message, and `/dq` slash commands work as well.

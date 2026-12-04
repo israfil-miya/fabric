@@ -361,7 +361,7 @@
           "refId": "A"
         }
       ],
-      "title": "Fabric Gold History: Daily Taxi Trips vs. Mean Temp (Switch time range to 2025-01..2026-09)",
+      "title": "Fabric Gold History: Daily Taxi Trips vs. Mean Temp (Switch time range to 2024-01..2026-09)",
       "type": "timeseries"
     },
     {
@@ -386,7 +386,7 @@
           "refId": "A"
         }
       ],
-      "title": "Fabric Gold History (638 Days): Taxi Trips & PM2.5 by Rain Tier",
+      "title": "Fabric Gold History (1,004 Days): Taxi Trips & PM2.5 by Rain Tier",
       "type": "barchart"
     }
   ],

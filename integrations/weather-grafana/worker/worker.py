@@ -14,7 +14,7 @@ import requests
 NYC_TZ = ZoneInfo("America/New_York")
 NYC_LAT = float(os.getenv("NYC_LAT", "40.7128"))
 NYC_LON = float(os.getenv("NYC_LON", "-74.0060"))
-BACKFILL_START_DATE = os.getenv("BACKFILL_START_DATE", "2025-11-01")
+BACKFILL_START_DATE = os.getenv("BACKFILL_START_DATE", "2024-01-01")
 SYNC_INTERVAL_SECONDS = int(os.getenv("SYNC_INTERVAL_SECONDS", "900"))
 OPENAQ_API_KEY = os.getenv("OPENAQ_API_KEY", "").strip()
 OPENAQ_SENSOR_IDS = [673, 1097, 1102, 1103, 1152, 1128, 1145, 1146]
@@ -750,7 +750,7 @@ def seed_fabric_gold_daily(conn: psycopg.Connection) -> int:
 
 
 def enrich_historical_from_seed(conn: psycopg.Connection) -> None:
-    """Backfill historical OpenAQ PM2.5 and ECB FX onto 2025-01..2026-09 weather rows."""
+    """Backfill historical OpenAQ PM2.5 and ECB FX onto 2024-01..2026-09 weather rows."""
     seed_dir = os.path.join(os.path.dirname(__file__), "seed_data")
     aq_hourly_path = os.path.join(seed_dir, "fact_air_quality_hourly_citywide.csv")
     fx_path = os.path.join(seed_dir, "fact_fx_daily.csv")

@@ -36,7 +36,10 @@ from dq_runner import (  # noqa: E402
 
 GENERATED_UTC = "2026-12-03 10:05:00 UTC"
 
-TWENTY_ONE_NULL_DATES = [
+TWENTY_FOUR_NULL_DATES = [
+    "2024-02-01",
+    "2024-03-20",
+    "2024-07-02",
     "2025-09-20",
     "2025-09-21",
     *[date(2025, 11, d).isoformat() for d in range(12, 31)],
@@ -47,7 +50,7 @@ def _passing_other_tables() -> list[SuiteReport]:
     return [
         SuiteReport(
             name="fact_taxi_daily",
-            row_count=638,
+            row_count=1004,
             total_checks=9,
             passed_checks=9,
             failed_checks=0,
@@ -62,24 +65,24 @@ def _passing_other_tables() -> list[SuiteReport]:
                     min_value=80000,
                     max_value=160000,
                     observed_value=153200.0,
-                    element_count=638,
+                    element_count=1004,
                 ),
                 CheckResult(
                     expectation_type="expect_column_median_to_be_between",
                     column="trip_count",
                     success=True,
-                    summary="observed=129500.0000",
+                    summary="observed=122938.0000",
                     description=describe_check("expect_column_median_to_be_between", "trip_count"),
                     min_value=80000,
                     max_value=160000,
-                    observed_value=129500.0,
-                    element_count=638,
+                    observed_value=122938.0,
+                    element_count=1004,
                 ),
             ],
         ),
         SuiteReport(
             name="fact_air_quality_daily_sensor",
-            row_count=5104,
+            row_count=8032,
             total_checks=5,
             passed_checks=5,
             failed_checks=0,
@@ -89,18 +92,18 @@ def _passing_other_tables() -> list[SuiteReport]:
                     expectation_type="expect_column_mean_to_be_between",
                     column="hour_coverage_pct",
                     success=True,
-                    summary="observed=95.4000",
+                    summary="observed=94.4200",
                     description=describe_check("expect_column_mean_to_be_between", "hour_coverage_pct"),
                     min_value=70.0,
                     max_value=100.0,
-                    observed_value=95.4,
-                    element_count=5104,
+                    observed_value=94.42,
+                    element_count=8032,
                 ),
             ],
         ),
         SuiteReport(
             name="fact_fx_daily",
-            row_count=638,
+            row_count=1004,
             total_checks=5,
             passed_checks=5,
             failed_checks=0,
@@ -110,18 +113,18 @@ def _passing_other_tables() -> list[SuiteReport]:
                     expectation_type="expect_column_mean_to_be_between",
                     column="eur_per_usd_rate",
                     success=True,
-                    summary="observed=0.8794",
+                    summary="observed=0.8935",
                     description=describe_check("expect_column_mean_to_be_between", "eur_per_usd_rate"),
                     min_value=0.80,
                     max_value=1.00,
-                    observed_value=0.8794,
-                    element_count=638,
+                    observed_value=0.8935,
+                    element_count=1004,
                 ),
             ],
         ),
-        SuiteReport(name="etl_run_log", row_count=162, total_checks=3, passed_checks=3, failed_checks=0, success=True),
+        SuiteReport(name="etl_run_log", row_count=211, total_checks=3, passed_checks=3, failed_checks=0, success=True),
         SuiteReport(
-            name="silver_taxi_quality_audit", row_count=21, total_checks=3, passed_checks=3, failed_checks=0, success=True
+            name="silver_taxi_quality_audit", row_count=33, total_checks=3, passed_checks=3, failed_checks=0, success=True
         ),
         SuiteReport(
             name="silver_air_quality_quality_audit",
@@ -169,17 +172,17 @@ def _citywide_report(strict_fails: bool) -> SuiteReport:
         expectation_type="expect_column_values_to_not_be_null",
         column="network_mean_pm25",
         success=not strict_fails,
-        summary="unexpected=21 (3.29%)" if strict_fails else "unexpected=21 (3.29%)",
-        sample_failures=list(TWENTY_ONE_NULL_DATES) if strict_fails else [],
+        summary="unexpected=24 (2.39%)" if strict_fails else "unexpected=24 (2.39%)",
+        sample_failures=list(TWENTY_FOUR_NULL_DATES) if strict_fails else [],
         description=describe_check("expect_column_values_to_not_be_null", "network_mean_pm25"),
         mostly=pm25_mostly,
-        unexpected_count=21,
-        unexpected_percent=3.2915,
-        element_count=638,
+        unexpected_count=24,
+        unexpected_percent=2.3904,
+        element_count=1004,
     )
     return SuiteReport(
         name="fact_air_quality_daily_citywide",
-        row_count=638,
+        row_count=1004,
         total_checks=6,
         passed_checks=5 if strict_fails else 6,
         failed_checks=1 if strict_fails else 0,
@@ -190,23 +193,23 @@ def _citywide_report(strict_fails: bool) -> SuiteReport:
                 expectation_type="expect_column_mean_to_be_between",
                 column="network_mean_pm25",
                 success=True,
-                summary="observed=7.2140",
+                summary="observed=7.8200",
                 description=describe_check("expect_column_mean_to_be_between", "network_mean_pm25"),
                 min_value=3.0,
                 max_value=20.0,
-                observed_value=7.214,
-                element_count=617,
+                observed_value=7.82,
+                element_count=980,
             ),
             CheckResult(
                 expectation_type="expect_column_median_to_be_between",
                 column="network_mean_pm25",
                 success=True,
-                summary="observed=6.4500",
+                summary="observed=6.4700",
                 description=describe_check("expect_column_median_to_be_between", "network_mean_pm25"),
                 min_value=3.0,
                 max_value=20.0,
-                observed_value=6.45,
-                element_count=617,
+                observed_value=6.47,
+                element_count=980,
             ),
         ],
     )
@@ -355,13 +358,16 @@ def run_assertions() -> dict[str, dict]:
     asyncio.run(_assert_views())
 
     # Date collapsing test
-    collapsed_21, was_cut = collapse_date_ranges(TWENTY_ONE_NULL_DATES, max_chars=500)
+    collapsed_24, was_cut = collapse_date_ranges(TWENTY_FOUR_NULL_DATES, max_chars=500)
     assert not was_cut
-    assert collapsed_21 == "2025-09-20 to 2025-09-21, 2025-11-12 to 2025-11-30 (21 days)", collapsed_21
+    assert (
+        collapsed_24
+        == "2024-02-01, 2024-03-20, 2024-07-02, 2025-09-20 to 2025-09-21, 2025-11-12 to 2025-11-30 (24 days)"
+    ), collapsed_24
 
     samples = {
         "a_all_pass_baseline": sample_all_pass_baseline(),
-        "b_strict_21_null": sample_strict_21_null(),
+        "b_strict_24_null": sample_strict_21_null(),
         "c_weather_only": sample_weather_only(),
         "d_oversized_failure": sample_oversized_failure(),
     }
@@ -393,14 +399,14 @@ def run_assertions() -> dict[str, dict]:
     assert "trip_count mean 153,200 (allowed 80,000 to 160,000)" in a_d["fields"][0]["value"]
     assert "eur_per_usd_rate" not in a_d["fields"][0]["value"]  # non-boundary metric omitted
 
-    b_d = outputs["b_strict_21_null"]
+    b_d = outputs["b_strict_24_null"]
     assert b_d["title"] == "Data quality: 1 of 46 checks failed"
     assert "strict (PM2.5 null tolerance 2%)" in b_d["description"]
     fail_val = b_d["fields"][0]["value"]
     assert "`fact_air_quality_daily_citywide`" in fail_val
-    assert "21 of 638 rows (3.29%)" in fail_val
+    assert "24 of 1,004 rows (2.39%)" in fail_val
     assert "Strict allows 2%; baseline allows 5%, so it passes under baseline." in fail_val
-    assert "2025-09-20 to 2025-09-21, 2025-11-12 to 2025-11-30 (21 days)" in fail_val
+    assert "2024-02-01, 2024-03-20, 2024-07-02, 2025-09-20 to 2025-09-21, 2025-11-12 to 2025-11-30 (24 days)" in fail_val
     assert b_d["fields"][1]["value"] == "8 other tables passed."
 
     c_d = outputs["c_weather_only"]

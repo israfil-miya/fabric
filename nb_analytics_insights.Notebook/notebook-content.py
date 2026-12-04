@@ -431,7 +431,9 @@ axes[1].legend()
 
 for iso, grp in gdp_pdf.groupby("country_iso3"):
     axes[2].plot(grp["year"], grp["gdp_usd"] / 1e12, marker="o", linewidth=2.0, label=f"{iso} ({grp['country_name'].iloc[0]})")
-axes[2].set_title("World Bank Annual GDP Context (NY.GDP.MKTP.CD)\n(Long-run macro backdrop; 5-mo taxi/AQ window is short-term)")
+axes[2].set_title(
+    f"World Bank Annual GDP Context (NY.GDP.MKTP.CD)\n(Long-run macro backdrop; {len(MONTHS)}-mo taxi/AQ window is short-term)"
+)
 axes[2].set_ylabel("GDP (Trillions USD)")
 axes[2].set_xlabel("Year")
 axes[2].legend()
@@ -468,42 +470,47 @@ aq_audit_pdf = (
 
 fig, axes = plt.subplots(1, 2, figsize=(16, 5.0))
 
-x = range(len(taxi_audit_pdf))
-axes[0].bar(x, taxi_audit_pdf["silver_zero_distance_count"] / 1e3, label="Zero distance")
-axes[0].bar(
+x = list(range(len(taxi_audit_pdf)))
+axes[0].plot(x, taxi_audit_pdf["silver_zero_distance_count"] / 1e3, marker="o", linewidth=1.8, label="Zero distance")
+axes[0].plot(
     x,
     taxi_audit_pdf["silver_negative_amount_count"] / 1e3,
-    bottom=taxi_audit_pdf["silver_zero_distance_count"] / 1e3,
+    marker="o",
+    linewidth=1.8,
     label="Negative fare/total",
 )
-axes[0].bar(
+axes[0].plot(
     x,
     (taxi_audit_pdf["silver_unusual_distance_gt_100_count"] + taxi_audit_pdf["silver_unusual_duration_gt_480_count"]) / 1e3,
-    bottom=(taxi_audit_pdf["silver_zero_distance_count"] + taxi_audit_pdf["silver_negative_amount_count"]) / 1e3,
+    marker="o",
+    linewidth=1.5,
     label="Unusual distance (>100mi) / duration (>8h)",
 )
-axes[0].bar(
+axes[0].plot(
     x,
     taxi_audit_pdf["quarantine_total_count"] / 1e3,
-    bottom=(
-        taxi_audit_pdf["silver_zero_distance_count"]
-        + taxi_audit_pdf["silver_negative_amount_count"]
-        + taxi_audit_pdf["silver_unusual_distance_gt_100_count"]
-        + taxi_audit_pdf["silver_unusual_duration_gt_480_count"]
-    ) / 1e3,
+    marker="o",
+    linewidth=1.5,
     label="Quarantined (invalid timeline / out-of-month)",
 )
-axes[0].set_xticks(list(x))
-axes[0].set_xticklabels(taxi_audit_pdf["source_year_month"])
-axes[0].set_title("NYC Taxi Preserved Quality Flags & Quarantine (Thousands)")
+step = max(1, len(x) // 11)
+tick_idx = x[::step]
+axes[0].set_xticks(tick_idx)
+axes[0].set_xticklabels(taxi_audit_pdf["source_year_month"].iloc[tick_idx], rotation=30, ha="right")
+axes[0].set_title(
+    "NYC Taxi Preserved Quality Flags & Quarantine (Thousands)\n"
+    "(Independent counts per condition; flags can overlap)"
+)
 axes[0].set_ylabel("Records (Thousands)")
 axes[0].legend()
 
-x2 = range(len(aq_audit_pdf))
+x2 = list(range(len(aq_audit_pdf)))
 axes[1].bar(x2, aq_audit_pdf["accepted_count"], label="Accepted (CONFIRMED_UNFLAGGED)", color="#2a9d8f")
 axes[1].bar(x2, aq_audit_pdf["quarantined_count"], bottom=aq_audit_pdf["accepted_count"], label="Quarantined (FLAGGED / MISSING / UNKNOWN)", color="#e76f51")
-axes[1].set_xticks(list(x2))
-axes[1].set_xticklabels(aq_audit_pdf["local_year_month"])
+step2 = max(1, len(x2) // 11)
+tick_idx2 = x2[::step2]
+axes[1].set_xticks(tick_idx2)
+axes[1].set_xticklabels(aq_audit_pdf["local_year_month"].iloc[tick_idx2], rotation=30, ha="right")
 axes[1].set_title("OpenAQ Hourly Disposition by Month (diff = 0)")
 axes[1].set_ylabel("Hourly Sensor Observations")
 axes[1].legend()
