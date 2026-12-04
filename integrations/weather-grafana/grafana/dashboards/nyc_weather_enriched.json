@@ -19,385 +19,934 @@
   "links": [],
   "panels": [
     {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 101,
+      "panels": [],
+      "title": "Now",
+      "type": "row"
+    },
+    {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Latest observed NYC hourly air temperature in the last 48 h (NYC time; hover sparkline for timestamp).",
       "fieldConfig": {
         "defaults": {
-          "unit": "celsius",
+          "color": { "mode": "fixed", "fixedColor": "text" },
           "decimals": 1,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "blue", "value": null },
-              { "color": "green", "value": 10 },
-              { "color": "orange", "value": 25 }
-            ]
-          }
+          "unit": "celsius"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
       "id": 1,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, temperature_2m_c AS \"Temp (°C)\" FROM nyc_weather_hourly WHERE NOT is_forecast ORDER BY observed_at DESC LIMIT 48;",
+          "rawSql": "SELECT observed_at AS time, temperature_2m_c AS \"Observed Temp (°C)\" FROM nyc_weather_hourly WHERE NOT is_forecast AND $__timeFilter(observed_at) ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "Latest Observed Temp",
+      "timeFrom": "48h",
+      "title": "Observed temperature (last 48h)",
       "type": "stat"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "celsius", "decimals": 1 } },
-      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
-      "id": 2,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [
-        {
-          "format": "time_series",
-          "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, apparent_temperature_c AS \"Feels Like (°C)\" FROM nyc_weather_hourly WHERE NOT is_forecast ORDER BY observed_at DESC LIMIT 48;",
-          "refId": "A"
-        }
-      ],
-      "title": "Feels-Like Temp",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "velocitykmh", "decimals": 1 } },
-      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
-      "id": 3,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [
-        {
-          "format": "time_series",
-          "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, wind_speed_kmh AS \"Wind (km/h)\" FROM nyc_weather_hourly WHERE NOT is_forecast ORDER BY observed_at DESC LIMIT 48;",
-          "refId": "A"
-        }
-      ],
-      "title": "Latest Wind Speed",
-      "type": "stat"
-    },
-    {
-      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Latest observed apparent (feels-like) NYC temperature in the last 48 h (NYC time).",
       "fieldConfig": {
         "defaults": {
-          "unit": "µg/m³",
+          "color": { "mode": "fixed", "fixedColor": "text" },
+          "decimals": 1,
+          "unit": "celsius"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "id": 2,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS time, apparent_temperature_c AS \"Feels-Like (°C)\" FROM nyc_weather_hourly WHERE NOT is_forecast AND $__timeFilter(observed_at) ORDER BY observed_at;",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "48h",
+      "title": "Feels-like temperature (last 48h)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Latest observed 10 m wind speed in the last 48 h (NYC time).",
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "text" },
+          "decimals": 1,
+          "unit": "velocitykmh"
+        }
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "id": 3,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS time, wind_speed_kmh AS \"Wind Speed (km/h)\" FROM nyc_weather_hourly WHERE NOT is_forecast AND $__timeFilter(observed_at) ORDER BY observed_at;",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "48h",
+      "title": "Wind speed (last 48h)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Latest hourly OpenAQ network mean PM2.5 across 8 NYC AirNow monitors over the last 7 days; colored by EPA category boundaries (<= 9.0 Good, <= 35.4 Moderate, > 35.4 Unhealthy).",
+      "fieldConfig": {
+        "defaults": {
           "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               { "color": "green", "value": null },
-              { "color": "orange", "value": 9.1 },
-              { "color": "red", "value": 35.5 }
+              { "color": "orange", "value": 9.0 },
+              { "color": "red", "value": 35.4 }
             ]
-          }
+          },
+          "unit": "µg/m³"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
       "id": 4,
-      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, openaq_nyc_pm25_ugm3 AS \"PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE openaq_nyc_pm25_ugm3 IS NOT NULL ORDER BY observed_at DESC LIMIT 48;",
+          "rawSql": "SELECT observed_at AS time, openaq_nyc_pm25_ugm3 AS \"Latest Hourly PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL AND $__timeFilter(observed_at) ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "Latest OpenAQ PM2.5",
+      "timeFrom": "7d",
+      "title": "PM2.5, latest hourly (last 7d)",
       "type": "stat"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "ECB daily reference exchange rate expressed as US dollars per 1 Euro (last 7 days; weekends/holidays carry forward).",
       "fieldConfig": {
         "defaults": {
-          "decimals": 4,
-          "color": { "mode": "thresholds" },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [{ "color": "semi-dark-blue", "value": null }]
-          }
+          "color": { "mode": "fixed", "fixedColor": "text" },
+          "decimals": 4
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
       "id": 5,
-      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, ecb_usd_per_eur AS \"USD / EUR\" FROM nyc_weather_hourly WHERE ecb_usd_per_eur IS NOT NULL ORDER BY observed_at DESC LIMIT 48;",
+          "rawSql": "SELECT observed_at AS time, ecb_usd_per_eur AS \"USD per EUR\" FROM nyc_weather_hourly WHERE ecb_usd_per_eur IS NOT NULL AND $__timeFilter(observed_at) ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "Latest ECB USD/EUR",
+      "timeFrom": "7d",
+      "title": "USD per EUR (ECB reference rate)",
       "type": "stat"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Minutes elapsed since the most recent SUCCEEDED worker sync. Worker interval is 15 min (SYNC_INTERVAL_SECONDS=900); threshold turns red above 30 min (2x cadence).",
       "fieldConfig": {
         "defaults": {
-          "mappings": [
-            { "options": { "1": { "color": "green", "text": "SUCCEEDED" }, "0": { "color": "red", "text": "FAILED" } }, "type": "value" }
-          ],
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "green", "value": 1 }
+              { "color": "green", "value": null },
+              { "color": "red", "value": 30 }
             ]
-          }
+          },
+          "unit": " min ago"
         }
       },
-      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
       "id": 6,
-      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "text": { "titleSize": 13, "valueSize": 26 },
+        "textMode": "value"
+      },
       "targets": [
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END AS status_code FROM weather_sync_log ORDER BY run_finished_utc DESC LIMIT 1;",
+          "rawSql": "SELECT COALESCE(ROUND(EXTRACT(EPOCH FROM (NOW() - MAX(run_finished_utc))) / 60.0), 9999) AS \"Last success\" FROM weather_sync_log WHERE status = 'SUCCEEDED';",
           "refId": "A"
         }
       ],
-      "title": "Latest Worker Sync",
+      "timeFrom": "24h",
+      "title": "Last successful sync",
       "type": "stat"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "celsius", "custom": { "lineWidth": 2, "fillOpacity": 8 } } },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "description": "Latest observed timestamp or date present per source (America/New_York).",
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Source" }, "properties": [{ "id": "custom.width", "value": 240 }] },
+          { "matcher": { "id": "byName", "options": "Data through (ET)" }, "properties": [{ "id": "custom.width", "value": 220 }] },
+          { "matcher": { "id": "byName", "options": "Rows" }, "properties": [{ "id": "decimals", "value": 0 }, { "id": "custom.width", "value": 120 }] }
+        ]
+      },
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 5 },
+      "id": 17,
+      "options": { "showHeader": true },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 'Weather observations (Open-Meteo)' AS \"Source\", to_char(MAX(observed_at) AT TIME ZONE 'America/New_York', 'YYYY-MM-DD HH24:MI') AS \"Data through (ET)\", COUNT(*) AS \"Rows\" FROM nyc_weather_hourly WHERE NOT is_forecast UNION ALL SELECT 'Air quality PM2.5 (OpenAQ)' AS \"Source\", to_char(MAX(observed_at) AT TIME ZONE 'America/New_York', 'YYYY-MM-DD HH24:MI') AS \"Data through (ET)\", COUNT(*) AS \"Rows\" FROM nyc_weather_hourly WHERE NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL UNION ALL SELECT 'ECB FX (USD per EUR)' AS \"Source\", MAX(local_date)::text AS \"Data through (ET)\", COUNT(*) AS \"Rows\" FROM nyc_weather_daily WHERE ecb_usd_per_eur IS NOT NULL UNION ALL SELECT 'Taxi & daily AQ history' AS \"Source\", MAX(local_date)::text AS \"Data through (ET)\", COUNT(*) AS \"Rows\" FROM fabric_gold_daily;",
+          "refId": "A"
+        }
+      ],
+      "title": "Data through (latest record per source)",
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 10 },
+      "id": 102,
+      "panels": [],
+      "title": "Weather",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Hourly observed NYC temperature (thin line), 24-hour rolling mean (thick line), and subtle apparent-temperature envelope.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "fillOpacity": 0, "lineWidth": 1 },
+          "unit": "celsius"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "24h mean (°C)" },
+            "properties": [
+              { "id": "custom.lineWidth", "value": 3 },
+              { "id": "custom.fillOpacity", "value": 0 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Feels-like (°C)" },
+            "properties": [
+              { "id": "custom.lineWidth", "value": 0 },
+              { "id": "custom.fillOpacity", "value": 12 }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 11 },
       "id": 7,
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, temperature_2m_c AS \"Actual Temp (°C)\", apparent_temperature_c AS \"Feels-Like (°C)\", AVG(temperature_2m_c) OVER (ORDER BY observed_at ROWS BETWEEN 23 PRECEDING AND CURRENT ROW) AS \"24h Moving Avg (°C)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) ORDER BY observed_at;",
+          "rawSql": "SELECT observed_at AS time, temperature_2m_c AS \"Observed (°C)\", AVG(temperature_2m_c) OVER (ORDER BY observed_at ROWS BETWEEN 23 PRECEDING AND CURRENT ROW) AS \"24h mean (°C)\", apparent_temperature_c AS \"Feels-like (°C)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "NYC Temperature, Feels-Like & 24h Moving Average",
+      "title": "Temperature, hourly (°C)",
       "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Observed hourly 10 m wind speed (solid) and gusts (dashed).",
       "fieldConfig": {
-        "defaults": { "unit": "µg/m³", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "defaults": {
+          "custom": { "fillOpacity": 0, "lineWidth": 2 },
+          "unit": "velocitykmh"
+        },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Wind Speed (km/h)" },
+            "matcher": { "id": "byName", "options": "Wind gusts (km/h)" },
             "properties": [
-              { "id": "unit", "value": "velocitykmh" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "custom.fillOpacity", "value": 0 }
-            ]
-          },
-          {
-            "matcher": { "id": "byName", "options": "Temp (°C)" },
-            "properties": [
-              { "id": "unit", "value": "celsius" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "custom.fillOpacity", "value": 0 }
+              { "id": "custom.lineStyle", "value": { "dash": [6, 4], "fill": "dash" } },
+              { "id": "custom.lineWidth", "value": 1 }
             ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
-      "id": 8,
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
-      "targets": [
-        {
-          "format": "time_series",
-          "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, openaq_nyc_pm25_ugm3 AS \"OpenAQ PM2.5 (µg/m³)\", wind_speed_kmh AS \"Wind Speed (km/h)\", temperature_2m_c AS \"Temp (°C)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND openaq_nyc_pm25_ugm3 IS NOT NULL ORDER BY observed_at;",
-          "refId": "A"
-        }
-      ],
-      "title": "Enriched Air Quality: OpenAQ PM2.5 vs. Wind Speed & Temp",
-      "type": "timeseries"
-    },
-    {
-      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": {
-        "defaults": { "unit": "velocitykmh", "custom": { "lineWidth": 2 } },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "Precipitation (mm)" },
-            "properties": [
-              { "id": "unit", "value": "lengthmm" },
-              { "id": "custom.drawStyle", "value": "bars" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "custom.fillOpacity", "value": 45 }
-            ]
-          }
-        ]
-      },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 11 },
       "id": 9,
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, wind_speed_kmh AS \"Wind Speed (km/h)\", wind_gusts_kmh AS \"Wind Gusts (km/h)\", precipitation_mm AS \"Precipitation (mm)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) ORDER BY observed_at;",
+          "rawSql": "SELECT observed_at AS time, wind_speed_kmh AS \"Wind speed (km/h)\", wind_gusts_kmh AS \"Wind gusts (km/h)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "Wind Speed, Gusts & Hourly Precipitation",
+      "title": "Wind speed and gusts, hourly (km/h)",
       "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "µg/m³", "decimals": 2 } },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
-      "id": 10,
-      "options": { "orientation": "horizontal", "showValue": "always" },
+      "description": "Observed hourly total precipitation (Open-Meteo).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "bars", "fillOpacity": 65, "lineWidth": 1 },
+          "decimals": 1,
+          "min": 0,
+          "unit": "lengthmm"
+        }
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 19 },
+      "id": 18,
+      "options": { "legend": { "displayMode": "hidden", "placement": "bottom" }, "tooltip": { "mode": "single" } },
       "targets": [
         {
-          "format": "table",
+          "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT wind_dispersion_tier AS \"Wind Dispersion Tier\", ROUND(AVG(openaq_nyc_pm25_ugm3)::numeric, 2) AS \"Avg PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND openaq_nyc_pm25_ugm3 IS NOT NULL GROUP BY wind_dispersion_tier ORDER BY \"Avg PM2.5 (µg/m³)\" DESC;",
+          "rawSql": "SELECT observed_at AS time, precipitation_mm AS \"Precipitation (mm)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast ORDER BY observed_at;",
           "refId": "A"
         }
       ],
-      "title": "Avg OpenAQ PM2.5 by Wind Dispersion Tier",
-      "type": "barchart"
+      "title": "Precipitation, hourly (mm)",
+      "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "percent", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "description": "Daily mean relative humidity and cloud cover over observed hours (aggregated to daily means to avoid saturated 0-100% hourly overlap).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "fillOpacity": 0, "lineWidth": 2 },
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Cloud cover, daily mean (%)" },
+            "properties": [{ "id": "custom.lineStyle", "value": { "dash": [6, 4], "fill": "dash" } }]
+          }
+        ]
+      },
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 19 },
       "id": 11,
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time, relative_humidity_pct AS \"Humidity (%)\", cloud_cover_pct AS \"Cloud Cover (%)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) ORDER BY observed_at;",
+          "rawSql": "SELECT (local_date::timestamp AT TIME ZONE 'America/New_York') AS time, ROUND(AVG(relative_humidity_pct)::numeric, 1) AS \"Humidity, daily mean (%)\", ROUND(AVG(cloud_cover_pct)::numeric, 1) AS \"Cloud cover, daily mean (%)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY local_date ORDER BY local_date;",
           "refId": "A"
         }
       ],
-      "title": "Relative Humidity & Cloud Cover (%)",
+      "title": "Relative humidity and cloud cover, daily mean (%)",
       "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "description": "Share of observed hours by half-open temperature band (°C) in natural thermal order; total observed hours per band are shown in tooltip.",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Hours" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "decimals", "value": 0 },
+              { "id": "custom.hideFrom", "value": { "legend": true, "tooltip": false, "viz": true } }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 25 },
       "id": 12,
       "options": { "orientation": "horizontal", "showValue": "always" },
       "targets": [
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT comfort_band AS \"Comfort Band\", COUNT(*) AS \"Hours\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY comfort_band ORDER BY COUNT(*) DESC;",
+          "rawSql": "SELECT band AS \"Temperature band\", ROUND((hrs * 100.0 / NULLIF(SUM(hrs) OVER (), 0))::numeric, 2) AS \"Share (%)\", hrs AS \"Hours\" FROM (SELECT CASE comfort_band WHEN 'Freezing (<0C)' THEN 'Freezing (<0 °C)' WHEN 'Cold (0-10C)' THEN 'Cold [0, 10) °C' WHEN 'Cool (10-18C)' THEN 'Cool [10, 18) °C' WHEN 'Mild (18-25C)' THEN 'Mild [18, 25) °C' WHEN 'Warm (25-30C)' THEN 'Warm [25, 30) °C' WHEN 'Hot (>=30C)' THEN 'Hot (>=30 °C)' ELSE comfort_band END AS band, CASE comfort_band WHEN 'Freezing (<0C)' THEN 1 WHEN 'Cold (0-10C)' THEN 2 WHEN 'Cool (10-18C)' THEN 3 WHEN 'Mild (18-25C)' THEN 4 WHEN 'Warm (25-30C)' THEN 5 WHEN 'Hot (>=30C)' THEN 6 ELSE 7 END AS sort_key, COUNT(*) AS hrs FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast GROUP BY comfort_band) sub ORDER BY sort_key;",
           "refId": "A"
         }
       ],
-      "title": "Observed Hours by Enriched Comfort Band",
+      "title": "Observed hours by temperature band (%)",
+      "type": "barchart"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 },
+      "id": 103,
+      "panels": [],
+      "title": "Air quality",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Hourly citywide mean PM2.5 across 8 NYC AirNow sensors with EPA threshold lines derived from worker CASE boundaries (9.0 Good/Moderate, 35.4 Moderate/Unhealthy).",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "decimals": 2,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 9.0 },
+              { "color": "red", "value": 35.4 }
+            ]
+          },
+          "unit": "µg/m³"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
+      "id": 8,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS time, openaq_nyc_pm25_ugm3 AS \"PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL ORDER BY observed_at;",
+          "refId": "A"
+        }
+      ],
+      "title": "PM2.5, hourly (µg/m³) with EPA thresholds",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Hourly NYC 10 m wind speed aligned with the PM2.5 panel via shared crosshair.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "fillOpacity": 8, "lineWidth": 2 },
+          "decimals": 1,
+          "min": 0,
+          "unit": "velocitykmh"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
+      "id": 19,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "targets": [
+        {
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS time, wind_speed_kmh AS \"Wind speed (km/h)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast ORDER BY observed_at;",
+          "refId": "A"
+        }
+      ],
+      "title": "Wind speed, hourly (km/h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Mean hourly PM2.5 ordered across half-open wind dispersion bands (km/h). Observed PM2.5 hours per band (n) are included in tooltip.",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "min": 0,
+          "unit": "µg/m³"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Hours (n)" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "decimals", "value": 0 },
+              { "id": "custom.hideFrom", "value": { "legend": true, "tooltip": false, "viz": true } }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 41 },
+      "id": 10,
+      "options": { "orientation": "horizontal", "showValue": "always" },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT band AS \"Wind band\", ROUND(AVG(openaq_nyc_pm25_ugm3)::numeric, 2) AS \"Mean PM2.5 (µg/m³)\", COUNT(*) AS \"Hours (n)\" FROM (SELECT CASE wind_dispersion_tier WHEN 'Calm (<8 km/h)' THEN 'Calm [0, 8) km/h' WHEN 'Moderate (8-20 km/h)' THEN 'Moderate [8, 20) km/h' WHEN 'Breezy (20-35 km/h)' THEN 'Breezy [20, 35) km/h' WHEN 'High Wind (>=35 km/h)' THEN 'High Wind (>=35 km/h)' ELSE wind_dispersion_tier END AS band, CASE wind_dispersion_tier WHEN 'Calm (<8 km/h)' THEN 1 WHEN 'Moderate (8-20 km/h)' THEN 2 WHEN 'Breezy (20-35 km/h)' THEN 3 WHEN 'High Wind (>=35 km/h)' THEN 4 ELSE 5 END AS sort_key, openaq_nyc_pm25_ugm3 FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL) sub GROUP BY band, sort_key ORDER BY sort_key;",
+          "refId": "A"
+        }
+      ],
+      "title": "Mean PM2.5 by wind band (µg/m³)",
       "type": "barchart"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+      "description": "Hourly OpenAQ PM2.5 vs 10 m wind speed scatter over the selected range (excluding forecasts).",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Wind speed (km/h)" }, "properties": [{ "id": "unit", "value": "velocitykmh" }, { "id": "decimals", "value": 1 }] },
+          { "matcher": { "id": "byName", "options": "PM2.5 (µg/m³)" }, "properties": [{ "id": "unit", "value": "µg/m³" }, { "id": "decimals", "value": 2 }] }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 41 },
+      "id": 20,
+      "options": {
+        "legend": { "displayMode": "hidden", "placement": "bottom" },
+        "series": [
+          {
+            "pointColor": { "fixed": "blue" },
+            "pointSize": { "fixed": 4 },
+            "show": "points",
+            "x": "Wind speed (km/h)",
+            "y": "PM2.5 (µg/m³)"
+          }
+        ],
+        "seriesMapping": "manual",
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT wind_speed_kmh AS \"Wind speed (km/h)\", openaq_nyc_pm25_ugm3 AS \"PM2.5 (µg/m³)\" FROM nyc_weather_hourly WHERE $__timeFilter(observed_at) AND NOT is_forecast AND openaq_nyc_pm25_ugm3 IS NOT NULL AND wind_speed_kmh IS NOT NULL ORDER BY observed_at;",
+          "refId": "A"
+        }
+      ],
+      "title": "Hourly PM2.5 vs wind speed",
+      "type": "xychart"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 49 },
+      "id": 104,
+      "panels": [],
+      "title": "Daily detail",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Latest 20 daily rows from Open-Meteo, OpenAQ, and ECB (independent of the top time picker). Future dates are labeled Forecast (PM2.5 and FX remain '–').",
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "align": "auto", "filterable": false },
+          "mappings": [
+            { "options": { "match": "null", "result": { "text": "–" } }, "type": "special" }
+          ]
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Date" }, "properties": [{ "id": "custom.width", "value": 105 }] },
+          {
+            "matcher": { "id": "byName", "options": "Type" },
+            "properties": [
+              { "id": "custom.width", "value": 95 },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              {
+                "id": "mappings",
+                "value": [
+                  { "options": { "Forecast": { "color": "blue", "index": 0 }, "Observed": { "color": "transparent", "index": 1 } }, "type": "value" }
+                ]
+              }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "Condition" }, "properties": [{ "id": "custom.width", "value": 165 }] },
+          { "matcher": { "id": "byName", "options": "Mean temp" }, "properties": [{ "id": "unit", "value": "celsius" }, { "id": "decimals", "value": 1 }, { "id": "custom.width", "value": 95 }] },
+          {
+            "matcher": { "id": "byName", "options": "Precip" },
+            "properties": [
+              { "id": "unit", "value": "lengthmm" },
+              { "id": "decimals", "value": 1 },
+              { "id": "custom.width", "value": 105 },
+              { "id": "custom.cellOptions", "value": { "mode": "gradient", "type": "color-background" } }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "Max wind" }, "properties": [{ "id": "unit", "value": "velocitykmh" }, { "id": "decimals", "value": 1 }, { "id": "custom.width", "value": 115 }] },
+          { "matcher": { "id": "byName", "options": "PM2.5 daily mean" }, "properties": [{ "id": "unit", "value": "µg/m³" }, { "id": "decimals", "value": 2 }, { "id": "custom.width", "value": 120 }] },
+          {
+            "matcher": { "id": "byName", "options": "EPA PM2.5 tier" },
+            "properties": [
+              { "id": "custom.width", "value": 150 },
+              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "Good (<=9.0)": { "color": "green", "index": 0 },
+                      "Moderate (9.1-35.4)": { "color": "orange", "index": 1 },
+                      "Unhealthy (>35.4)": { "color": "red", "index": 2 }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          { "matcher": { "id": "byName", "options": "USD/EUR" }, "properties": [{ "id": "decimals", "value": 4 }, { "id": "custom.width", "value": 110 }] }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 50 },
       "id": 13,
       "options": { "showHeader": true },
       "targets": [
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT local_date::text AS date, weather_condition, ROUND(temp_mean_c::numeric,1) AS mean_c, ROUND(precipitation_sum_mm::numeric,1) AS precip_mm, ROUND(wind_speed_max_kmh::numeric,1) AS max_wind_kmh, ROUND(openaq_daily_pm25_ugm3::numeric,2) AS pm25_ugm3, pm25_epa_category, ROUND(ecb_usd_per_eur::numeric,4) AS usd_per_eur FROM nyc_weather_daily ORDER BY local_date DESC LIMIT 20;",
+          "rawSql": "SELECT local_date::text AS date, CASE WHEN is_forecast THEN 'Forecast' ELSE 'Observed' END AS row_type, weather_condition, ROUND(temp_mean_c::numeric, 1) AS mean_c, ROUND(precipitation_sum_mm::numeric, 1) AS precip_mm, ROUND(wind_speed_max_kmh::numeric, 1) AS max_wind_kmh, ROUND(openaq_daily_pm25_ugm3::numeric, 2) AS pm25_ugm3, pm25_epa_category, ROUND(ecb_usd_per_eur::numeric, 4) AS usd_per_eur FROM nyc_weather_daily ORDER BY local_date DESC LIMIT 20;",
           "refId": "A"
         }
       ],
-      "title": "Enriched Daily Summary (Weather + OpenAQ PM2.5 + ECB FX)",
-      "type": "table"
-    },
-    {
-      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
-      "id": 14,
-      "options": { "showHeader": true },
-      "targets": [
+      "timeFrom": "21d",
+      "title": "Daily summary (latest 20 days)",
+      "transformations": [
         {
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT run_id, run_finished_utc, sync_mode, hourly_rows_upserted, daily_rows_upserted, ecb_usd_per_eur, openaq_nyc_pm25_ugm3, status FROM weather_sync_log ORDER BY run_id DESC LIMIT 20;",
-          "refId": "A"
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "date": "Date",
+              "max_wind_kmh": "Max wind",
+              "mean_c": "Mean temp",
+              "pm25_epa_category": "EPA PM2.5 tier",
+              "pm25_ugm3": "PM2.5 daily mean",
+              "precip_mm": "Precip",
+              "row_type": "Type",
+              "usd_per_eur": "USD/EUR",
+              "weather_condition": "Condition"
+            }
+          }
         }
       ],
-      "title": "Periodic Weather Sync Job Log",
       "type": "table"
     },
     {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 59 },
+      "id": 105,
+      "panels": [],
+      "title": "History (2024-01 to 2026-09)",
+      "type": "row"
+    },
+    {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Fixed 2024-01-01 to 2026-09-30 historical window (independent of the top time picker). Daily NYC Yellow Taxi trips, 7-day rolling mean, and daily mean temperature from exported taxi/AQ history.",
       "fieldConfig": {
-        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "defaults": {
+          "custom": { "fillOpacity": 0, "lineWidth": 1 },
+          "decimals": 0,
+          "unit": "short"
+        },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Mean Temp (°C)" },
+            "matcher": { "id": "byName", "options": "7d mean trips" },
+            "properties": [{ "id": "custom.lineWidth", "value": 3 }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Mean temp (°C)" },
             "properties": [
               { "id": "unit", "value": "celsius" },
+              { "id": "decimals", "value": 1 },
               { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "custom.fillOpacity", "value": 0 }
+              { "id": "custom.lineWidth", "value": 1 }
             ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 36 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 60 },
       "id": 15,
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
       "targets": [
         {
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT (g.local_date::timestamp AT TIME ZONE 'America/New_York') AS time, g.trip_count AS \"Daily Taxi Trips\", w.temp_mean_c AS \"Mean Temp (°C)\" FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) WHERE $__timeFilter(g.local_date::timestamp AT TIME ZONE 'America/New_York') ORDER BY g.local_date;",
+          "rawSql": "SELECT (g.local_date::timestamp AT TIME ZONE 'America/New_York') AS time, g.trip_count AS \"Daily taxi trips\", ROUND(AVG(g.trip_count) OVER (ORDER BY g.local_date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)::numeric, 0) AS \"7d mean trips\", w.temp_mean_c AS \"Mean temp (°C)\" FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) WHERE g.local_date BETWEEN DATE '2024-01-01' AND DATE '2026-09-30' ORDER BY g.local_date;",
           "refId": "A"
         }
       ],
-      "title": "Fabric Gold History: Daily Taxi Trips vs. Mean Temp (Switch time range to 2024-01..2026-09)",
+      "title": "Taxi trips vs temperature, daily, 2024-01 to 2026-09",
       "type": "timeseries"
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Mean daily taxi trips across daily precipitation bands over 2024-01-01 to 2026-09-30 (day count n in tooltip). Descriptive only: tier differences are confounded by weekday mix and seasonality.",
       "fieldConfig": {
-        "defaults": { "unit": "short" },
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "unit": "short"
+        },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Avg Gold PM2.5 (µg/m³)" },
-            "properties": [{ "id": "unit", "value": "µg/m³" }]
+            "matcher": { "id": "byName", "options": "Days (n)" },
+            "properties": [
+              { "id": "decimals", "value": 0 },
+              { "id": "custom.hideFrom", "value": { "legend": true, "tooltip": false, "viz": true } }
+            ]
           }
         ]
       },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 36 },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 68 },
       "id": 16,
       "options": { "orientation": "horizontal", "showValue": "always" },
       "targets": [
         {
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT w.precip_tier AS \"Precipitation Tier\", ROUND(AVG(g.trip_count)::numeric, 0) AS \"Avg Daily Trips\", ROUND(AVG(g.network_mean_pm25)::numeric, 2) AS \"Avg Gold PM2.5 (µg/m³)\" FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) GROUP BY w.precip_tier ORDER BY \"Avg Daily Trips\" DESC;",
+          "rawSql": "SELECT band AS \"Precipitation band\", ROUND(AVG(trip_count)::numeric, 0) AS \"Mean daily trips\", COUNT(*) AS \"Days (n)\" FROM (SELECT CASE w.precip_tier WHEN 'Dry' THEN 'Dry (0 mm)' WHEN 'Light' THEN 'Light (0, 2.5) mm' WHEN 'Moderate' THEN 'Moderate [2.5, 10) mm' WHEN 'Heavy' THEN 'Heavy (>=10 mm)' ELSE w.precip_tier END AS band, CASE w.precip_tier WHEN 'Dry' THEN 1 WHEN 'Light' THEN 2 WHEN 'Moderate' THEN 3 WHEN 'Heavy' THEN 4 ELSE 5 END AS sort_key, g.trip_count FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) WHERE g.local_date BETWEEN DATE '2024-01-01' AND DATE '2026-09-30') sub GROUP BY band, sort_key ORDER BY sort_key;",
           "refId": "A"
         }
       ],
-      "title": "Fabric Gold History (1,004 Days): Taxi Trips & PM2.5 by Rain Tier",
+      "title": "Mean daily taxi trips by rain band, 2024-01 to 2026-09",
       "type": "barchart"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+      "description": "Mean daily citywide PM2.5 across daily precipitation bands over 2024-01-01 to 2026-09-30 (day count n in tooltip). Descriptive only: tier differences are confounded by weekday mix and seasonality.",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "min": 0,
+          "unit": "µg/m³"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Days (n)" },
+            "properties": [
+              { "id": "unit", "value": "short" },
+              { "id": "decimals", "value": 0 },
+              { "id": "custom.hideFrom", "value": { "legend": true, "tooltip": false, "viz": true } }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 68 },
+      "id": 21,
+      "options": { "orientation": "horizontal", "showValue": "always" },
+      "targets": [
+        {
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT band AS \"Precipitation band\", ROUND(AVG(network_mean_pm25)::numeric, 2) AS \"Mean PM2.5 (µg/m³)\", COUNT(*) AS \"Days (n)\" FROM (SELECT CASE w.precip_tier WHEN 'Dry' THEN 'Dry (0 mm)' WHEN 'Light' THEN 'Light (0, 2.5) mm' WHEN 'Moderate' THEN 'Moderate [2.5, 10) mm' WHEN 'Heavy' THEN 'Heavy (>=10 mm)' ELSE w.precip_tier END AS band, CASE w.precip_tier WHEN 'Dry' THEN 1 WHEN 'Light' THEN 2 WHEN 'Moderate' THEN 3 WHEN 'Heavy' THEN 4 ELSE 5 END AS sort_key, g.network_mean_pm25 FROM fabric_gold_daily AS g JOIN nyc_weather_daily AS w USING (local_date) WHERE g.local_date BETWEEN DATE '2024-01-01' AND DATE '2026-09-30' AND g.network_mean_pm25 IS NOT NULL) sub GROUP BY band, sort_key ORDER BY sort_key;",
+          "refId": "A"
+        }
+      ],
+      "title": "Mean daily PM2.5 by rain band, 2024-01 to 2026-09 (µg/m³)",
+      "type": "barchart"
+    },
+    {
+      "collapsed": true,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 75 },
+      "id": 106,
+      "panels": [
+        {
+          "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+          "description": "Percentage of weather worker runs with status = 'SUCCEEDED' in the last 24 hours.",
+          "fieldConfig": {
+            "defaults": {
+              "decimals": 1,
+              "max": 100,
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "red", "value": null },
+                  { "color": "orange", "value": 90 },
+                  { "color": "green", "value": 98 }
+                ]
+              },
+              "unit": "percent"
+            }
+          },
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 76 },
+          "id": 22,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "text": { "titleSize": 13, "valueSize": 26 }
+          },
+          "targets": [
+            {
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "SELECT COALESCE(ROUND((100.0 * SUM(CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0))::numeric, 1), 0) AS \"24h success rate (%)\" FROM weather_sync_log WHERE run_finished_utc >= NOW() - INTERVAL '24 hours';",
+              "refId": "A"
+            }
+          ],
+          "timeFrom": "24h",
+          "title": "Sync success rate (last 24h)",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+          "description": "Status history of periodic sync runs over the last 24 hours.",
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "options": {
+                    "FAILED": { "color": "red", "index": 1 },
+                    "SUCCEEDED": { "color": "green", "index": 0 }
+                  },
+                  "type": "value"
+                }
+              ]
+            }
+          },
+          "gridPos": { "h": 5, "w": 18, "x": 6, "y": 76 },
+          "id": 23,
+          "options": { "alignValue": "left", "mergeValues": false, "showValue": "never" },
+          "targets": [
+            {
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "SELECT run_finished_utc AS time, status AS \"Sync status\" FROM weather_sync_log WHERE run_finished_utc >= NOW() - INTERVAL '24 hours' ORDER BY run_finished_utc ASC;",
+              "refId": "A"
+            }
+          ],
+          "timeFrom": "24h",
+          "title": "Sync runs (last 24 h)",
+          "type": "state-timeline"
+        },
+        {
+          "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
+          "description": "Latest 20 worker sync runs. Constant data columns (ecb_usd_per_eur, openaq_nyc_pm25_ugm3) are hidden from display without altering SQL.",
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                { "options": { "match": "null", "result": { "text": "–" } }, "type": "special" }
+              ]
+            },
+            "overrides": [
+              { "matcher": { "id": "byName", "options": "Run" }, "properties": [{ "id": "custom.width", "value": 80 }] },
+              { "matcher": { "id": "byName", "options": "Finished (ET)" }, "properties": [{ "id": "custom.width", "value": 165 }] },
+              { "matcher": { "id": "byName", "options": "Mode" }, "properties": [{ "id": "custom.width", "value": 135 }] },
+              { "matcher": { "id": "byName", "options": "Hourly rows" }, "properties": [{ "id": "decimals", "value": 0 }, { "id": "custom.width", "value": 100 }] },
+              { "matcher": { "id": "byName", "options": "Daily rows" }, "properties": [{ "id": "decimals", "value": 0 }, { "id": "custom.width", "value": 95 }] },
+              { "matcher": { "id": "byName", "options": "Duration" }, "properties": [{ "id": "decimals", "value": 1 }, { "id": "unit", "value": "s" }, { "id": "custom.width", "value": 95 }] },
+              {
+                "matcher": { "id": "byName", "options": "Status" },
+                "properties": [
+                  { "id": "custom.width", "value": 100 },
+                  { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      { "options": { "FAILED": { "color": "red", "index": 1 }, "SUCCEEDED": { "color": "green", "index": 0 } }, "type": "value" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 81 },
+          "id": 14,
+          "options": { "showHeader": true },
+          "targets": [
+            {
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "SELECT run_id, run_finished_utc, sync_mode, hourly_rows_upserted, daily_rows_upserted, ROUND(EXTRACT(EPOCH FROM (run_finished_utc - run_started_utc))::numeric, 1) AS duration_s, ecb_usd_per_eur, openaq_nyc_pm25_ugm3, status, error_message FROM weather_sync_log ORDER BY run_id DESC LIMIT 20;",
+              "refId": "A"
+            }
+          ],
+          "title": "Sync log (latest 20 runs)",
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "ecb_usd_per_eur": true,
+                  "openaq_nyc_pm25_ugm3": true
+                },
+                "indexByName": {
+                  "daily_rows_upserted": 4,
+                  "duration_s": 5,
+                  "error_message": 7,
+                  "hourly_rows_upserted": 3,
+                  "run_finished_utc": 1,
+                  "run_id": 0,
+                  "status": 6,
+                  "sync_mode": 2
+                },
+                "renameByName": {
+                  "daily_rows_upserted": "Daily rows",
+                  "duration_s": "Duration",
+                  "error_message": "Error",
+                  "hourly_rows_upserted": "Hourly rows",
+                  "run_finished_utc": "Finished (ET)",
+                  "run_id": "Run",
+                  "status": "Status",
+                  "sync_mode": "Mode"
+                }
+              }
+            }
+          ],
+          "type": "table"
+        }
+      ],
+      "title": "Pipeline health",
+      "type": "row"
     }
   ],
-  "refresh": "1m",
+  "refresh": "15m",
   "schemaVersion": 39,
   "tags": ["nyc", "weather", "openaq", "timescaledb"],
   "templating": { "list": [] },
-  "time": { "from": "now-7d", "to": "now+24h" },
+  "time": { "from": "now-7d", "to": "now" },
   "timepicker": {},
   "timezone": "America/New_York",
   "title": "NYC Enriched Weather Analytics",
   "uid": "nyc-enriched-weather",
-  "version": 2
+  "version": 3
 }
