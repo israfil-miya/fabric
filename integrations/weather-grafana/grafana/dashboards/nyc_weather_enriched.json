@@ -695,7 +695,7 @@
     },
     {
       "datasource": { "type": "postgres", "uid": "nyc-timescaledb" },
-      "description": "Fixed 2024-01-01 to 2026-09-30 historical window (independent of the top time picker). Daily NYC Yellow Taxi trips, 7-day rolling mean, and daily mean temperature from exported taxi/AQ history.",
+      "description": "36M panel time override showing 2024-01-01 to 2026-09-30 independently of relative dashboard time presets (note: switching the top picker to an Absolute range overrides Grafana panel timeFrom). Daily NYC Yellow Taxi trips, 7-day rolling mean, and daily mean temperature from exported taxi/AQ history.",
       "fieldConfig": {
         "defaults": {
           "custom": { "fillOpacity": 0, "lineWidth": 1 },
@@ -729,6 +729,7 @@
           "refId": "A"
         }
       ],
+      "timeFrom": "36M",
       "title": "Taxi trips vs temperature, daily, 2024-01 to 2026-09",
       "type": "timeseries"
     },
