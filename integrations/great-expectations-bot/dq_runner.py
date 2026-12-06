@@ -23,10 +23,14 @@ EXPECTATION_LABELS: dict[str, str] = {
     "expect_table_row_count_to_be_between": "row count",
     "expect_column_values_to_not_be_null": "not null",
     "expect_column_values_to_be_unique": "unique values",
+    "expect_compound_columns_to_be_unique": "composite key",
     "expect_column_values_to_be_between": "value range",
     "expect_column_values_to_be_in_set": "allowed values",
     "expect_column_mean_to_be_between": "mean",
     "expect_column_median_to_be_between": "median",
+    "expect_column_stdev_to_be_between": "stdev",
+    "expect_column_quantile_values_to_be_between": "quantiles",
+    "expect_column_pair_values_a_to_be_greater_than_b": "pair ordering",
 }
 
 
@@ -37,6 +41,18 @@ def humanize_expectation_type(expectation_type: str) -> str:
     return expectation_type.removeprefix("expect_").replace("_", " ").strip()
 
 
+def _format_quantile_summary(observed_value: dict[str, Any]) -> str:
+    quantiles = observed_value.get("quantiles") or []
+    values = observed_value.get("values") or []
+    parts: list[str] = []
+    for q, val in zip(quantiles, values):
+        q_lbl = f"p{round(float(q) * 100):g}"
+        val_num = float(val)
+        v_lbl = f"{int(round(val_num)):,}" if abs(val_num - round(val_num)) < 1e-6 else f"{val_num:.2f}"
+        parts.append(f"{q_lbl}={v_lbl}")
+    return ", ".join(parts) if parts else str(observed_value)
+
+
 def describe_check(expectation_type: str, column: str | None) -> str:
     """Return a plain-English description for a check from its type and column."""
     if expectation_type == "expect_table_row_count_to_be_between":
@@ -45,6 +61,8 @@ def describe_check(expectation_type: str, column: str | None) -> str:
         return f"{column} is not null"
     if expectation_type == "expect_column_values_to_be_unique" and column:
         return f"{column} values are unique"
+    if expectation_type == "expect_compound_columns_to_be_unique" and column:
+        return f"({column}) combinations are unique"
     if expectation_type == "expect_column_values_to_be_between" and column:
         return f"{column} is within allowed range"
     if expectation_type == "expect_column_values_to_be_in_set" and column:
@@ -53,6 +71,12 @@ def describe_check(expectation_type: str, column: str | None) -> str:
         return f"{column} mean"
     if expectation_type == "expect_column_median_to_be_between" and column:
         return f"{column} median"
+    if expectation_type == "expect_column_stdev_to_be_between" and column:
+        return f"{column} stdev"
+    if expectation_type == "expect_column_quantile_values_to_be_between" and column:
+        return f"{column} quantiles"
+    if expectation_type == "expect_column_pair_values_a_to_be_greater_than_b" and column:
+        return f"{column} invariant"
     label = humanize_expectation_type(expectation_type)
     return f"{column} {label}".strip() if column else label
 
@@ -126,6 +150,11 @@ def _run_pandas_suite(
         exp_type = cfg.type
         kwargs = cfg.kwargs or {}
         col = kwargs.get("column")
+        if not col and kwargs.get("column_list"):
+            col = ", ".join(str(c) for c in kwargs["column_list"])
+        elif not col and kwargs.get("column_A") and kwargs.get("column_B"):
+            op = ">=" if kwargs.get("or_equal") else ">"
+            col = f"{kwargs['column_A']} {op} {kwargs['column_B']}"
         min_value = kwargs.get("min_value")
         max_value = kwargs.get("max_value")
         mostly = kwargs.get("mostly")
@@ -139,18 +168,24 @@ def _run_pandas_suite(
         else:
             failed += 1
 
-        observed_value = res.get("observed_value")
+        raw_observed = res.get("observed_value")
         unexpected_count = int(res["unexpected_count"]) if res.get("unexpected_count") is not None else None
         unexpected_percent = float(res["unexpected_percent"]) if res.get("unexpected_percent") is not None else None
         element_count = int(res["element_count"]) if res.get("element_count") is not None else len(df)
 
-        if observed_value is not None:
+        if isinstance(raw_observed, dict):
+            observed_value = None
+            summary = f"observed=({_format_quantile_summary(raw_observed)})"
+        elif raw_observed is not None:
+            observed_value = float(raw_observed) if isinstance(raw_observed, (float,)) or type(raw_observed).__name__.startswith("float") else raw_observed
             obs_str = f"{observed_value:.4f}" if isinstance(observed_value, float) else str(observed_value)
             summary = f"observed={obs_str}"
         elif unexpected_count is not None:
+            observed_value = None
             u_pct = unexpected_percent or 0.0
             summary = f"unexpected={unexpected_count} ({u_pct:.2f}%)"
         else:
+            observed_value = None
             summary = "passed" if ok else "failed"
 
         samples: list[str] = []
@@ -199,8 +234,19 @@ def validate_taxi(data_dir: Path) -> SuiteReport:
         gx.expectations.ExpectColumnValuesToBeBetween(column="trip_count", min_value=10000, max_value=300000),
         gx.expectations.ExpectColumnMeanToBeBetween(column="trip_count", min_value=80000, max_value=160000),
         gx.expectations.ExpectColumnMedianToBeBetween(column="trip_count", min_value=80000, max_value=160000),
+        gx.expectations.ExpectColumnStdevToBeBetween(column="trip_count", min_value=10000, max_value=45000),
+        gx.expectations.ExpectColumnQuantileValuesToBeBetween(
+            column="trip_count",
+            quantile_ranges={"quantiles": [0.05, 0.95], "value_ranges": [[50000, 115000], [130000, 200000]]},
+        ),
         gx.expectations.ExpectColumnValuesToBeBetween(column="gross_nonnegative_total_amount_usd", min_value=0.0),
         gx.expectations.ExpectColumnValuesToBeBetween(column="total_amount_usd", min_value=0.0),
+        gx.expectations.ExpectColumnPairValuesAToBeGreaterThanB(
+            column_A="gross_nonnegative_total_amount_usd",
+            column_B="total_amount_usd",
+            or_equal=True,
+            ignore_row_if="either_value_is_missing",
+        ),
         gx.expectations.ExpectColumnValuesToBeBetween(column="zero_distance_pct", min_value=0.0, max_value=20.0),
     ]
     return _run_pandas_suite("fact_taxi_daily", df, expectations)
@@ -213,6 +259,7 @@ def validate_air_quality(data_dir: Path, mode: str) -> list[SuiteReport]:
     sensor_exp = [
         gx.expectations.ExpectColumnValuesToNotBeNull(column="sensor_id"),
         gx.expectations.ExpectColumnValuesToNotBeNull(column="local_date"),
+        gx.expectations.ExpectCompoundColumnsToBeUnique(column_list=["sensor_id", "local_date"]),
         gx.expectations.ExpectColumnValuesToBeInSet(column="expected_hour_count", value_set=[23, 24, 25]),
         gx.expectations.ExpectColumnValuesToBeBetween(column="hour_coverage_pct", min_value=0.0, max_value=100.0),
         gx.expectations.ExpectColumnMeanToBeBetween(column="hour_coverage_pct", min_value=70.0, max_value=100.0),
@@ -239,6 +286,31 @@ def validate_air_quality(data_dir: Path, mode: str) -> list[SuiteReport]:
         ),
         gx.expectations.ExpectColumnMedianToBeBetween(
             column="network_mean_pm25", min_value=3.0, max_value=20.0
+        ),
+        gx.expectations.ExpectColumnStdevToBeBetween(
+            column="network_mean_pm25", min_value=1.5, max_value=15.0
+        ),
+        gx.expectations.ExpectColumnQuantileValuesToBeBetween(
+            column="network_mean_pm25",
+            quantile_ranges={"quantiles": [0.05, 0.95], "value_ranges": [[1.0, 6.0], [10.0, 35.0]]},
+        ),
+        gx.expectations.ExpectColumnPairValuesAToBeGreaterThanB(
+            column_A="max_sensor_avg_pm25",
+            column_B="network_mean_pm25",
+            or_equal=True,
+            ignore_row_if="either_value_is_missing",
+        ),
+        gx.expectations.ExpectColumnPairValuesAToBeGreaterThanB(
+            column_A="network_mean_pm25",
+            column_B="min_sensor_avg_pm25",
+            or_equal=True,
+            ignore_row_if="either_value_is_missing",
+        ),
+        gx.expectations.ExpectColumnPairValuesAToBeGreaterThanB(
+            column_A="available_sensor_count",
+            column_B="eligible_sensor_count",
+            or_equal=True,
+            ignore_row_if="either_value_is_missing",
         ),
     ]
     reports.append(

@@ -32,6 +32,7 @@ from dq_runner import (  # noqa: E402
     CheckResult,
     SuiteReport,
     describe_check,
+    run_dq_checks,
 )
 
 GENERATED_UTC = "2026-12-03 10:05:00 UTC"
@@ -423,6 +424,16 @@ def run_assertions() -> dict[str, dict]:
     body = date_line.removeprefix("Dates/values: ").rsplit(" (", 1)[0]
     for tok in body.split(", "):
         assert len(tok) in (10, 24), f"Cut mid-token: {tok!r}"
+
+    # Verify live CSV DQ runner (baseline & strict) renders cleanly within Discord limits
+    live_base = run_dq_checks(target="all", mode="baseline")
+    assert live_base["overall_success"] is True, live_base
+    assert live_base["total_checks"] == 46, live_base["total_checks"]
+    for verb in (False, True):
+        live_embed, _ = build_discord_report(live_base, verbose=verb)
+        live_dict = live_embed.to_dict()
+        _assert_embed_limits(live_dict)
+        assert "expect_" not in json.dumps(live_dict), f"Raw expect_ leaked in live baseline verbose={verb}"
 
     return outputs
 

@@ -37,6 +37,7 @@ EMBED_MAX_FIELDS = 25
 METRIC_EXPECTATION_TYPES = (
     "expect_column_mean_to_be_between",
     "expect_column_median_to_be_between",
+    "expect_column_stdev_to_be_between",
 )
 
 intents = discord.Intents.default()
