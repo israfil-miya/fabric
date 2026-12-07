@@ -29,7 +29,7 @@
 # MARKDOWN ********************
 
 # ## Export Downstream Reports & Sync TimescaleDB
-# Produces the Power Automate period JSON report directly from `lh_gold` (archiving to `lh_gold/Files/exports` and uploading to Dropbox) and syncs Gold + Silver audit tables to TimescaleDB.
+# Exports the Gold report to Dropbox and syncs Gold/audit snapshots to TimescaleDB.
 
 # PARAMETERS CELL ********************
 
@@ -39,10 +39,8 @@ START_DATE = ""
 END_DATE = ""
 EXPORT_DROPBOX = True
 SYNC_TIMESCALEDB = True
-REQUIRE_SECRETS = True
 DROPBOX_SECRET_FILE = "Files/_secrets/dropbox.json"
 TSDB_SECRET_FILE = "Files/_secrets/timescaledb.json"
-DROPBOX_TARGET_FOLDER = "/nyc-analytics-reports"
 
 # METADATA ********************
 
@@ -191,7 +189,7 @@ def _load_secret_json(rel_path):
 
 # MARKDOWN ********************
 
-# ## Build & Upload Power Automate Period JSON Report
+# ## Select the report period and load Gold rows
 
 # CELL ********************
 
@@ -221,6 +219,19 @@ joined_rows = (
 )
 if not joined_rows:
     raise ValueError(f"No rows found in dbo.fact_taxi_air_quality_daily for {export_start}..{export_end}")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## Build the report payload
+
+# CELL ********************
 
 report_rows = []
 for r in joined_rows:
@@ -278,6 +289,20 @@ payload = {
 
 filename = f"nyc_analytics_{period_label}_{now_utc.strftime('%Y%m%dT%H%M%SZ')}.json"
 json_body = json.dumps(payload, indent=2) + "\n"
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## Archive the report in OneLake
+
+# CELL ********************
+
 onelake_export_path = f"{EXPORT_FOLDER}/{filename}"
 notebookutils.fs.put(onelake_export_path, json_body, overwrite=True)
 print(
@@ -285,6 +310,19 @@ print(
     f"({payload['record_count']} days, {total_trips:,} trips, ${total_revenue_usd:,.2f} USD)"
 )
 
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## Dropbox upload
+
+# CELL ********************
 
 def _resolve_dropbox_token(cfg):
     refresh_token = str(cfg.get("refresh_token") or cfg.get("DROPBOX_REFRESH_TOKEN") or "").strip()
@@ -317,13 +355,12 @@ def upload_report_to_dropbox():
     dbx_cfg = _load_secret_json(DROPBOX_SECRET_FILE)
     dbx_token = _resolve_dropbox_token(dbx_cfg) if dbx_cfg else ""
     if not dbx_token:
-        msg = f"Dropbox credentials not found in '{DROPBOX_SECRET_FILE}'; skipping Dropbox upload."
-        if REQUIRE_SECRETS:
-            raise FileNotFoundError(msg)
-        print(f"WARN: {msg}")
+        raise FileNotFoundError(f"Dropbox credentials not found in '{DROPBOX_SECRET_FILE}'.")
     else:
-        folder = str((dbx_cfg or {}).get("target_folder") or DROPBOX_TARGET_FOLDER or "/nyc-analytics-reports").strip("/")
-        remote_path = f"/{folder}/{filename}" if folder else f"/{filename}"
+        folder = str(dbx_cfg.get("target_folder") or "").strip("/")
+        if not folder:
+            raise ValueError(f"Set target_folder in '{DROPBOX_SECRET_FILE}'.")
+        remote_path = f"/{folder}/{filename}"
         upload_resp = requests.post(
             DROPBOX_UPLOAD_URL,
             headers={
@@ -349,25 +386,23 @@ def upload_report_to_dropbox():
 
 # MARKDOWN ********************
 
-# ## Sync Gold & Silver Audit Tables to TimescaleDB
+# ## Sync Gold and audit snapshots to TimescaleDB
 
 # CELL ********************
 
 def _ensure_psycopg():
     try:
         import psycopg
-        return psycopg
     except ImportError:
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "psycopg[binary]>=3.2.0"])
         import psycopg
-        return psycopg
+    return psycopg
 
 
 def _sync_table(conn, ddl_sql, table_name, insert_sql, rows):
     if not rows:
         raise ValueError(f"Refusing to sync empty source snapshot for {table_name}; existing data is preserved.")
-    # The caller owns one connection transaction for the complete snapshot. Any
-    # failure rolls back every gx_* replacement together, avoiding mixed runs.
+    # Keep the snapshot replacements atomic.
     with conn.cursor() as cur:
         cur.execute(ddl_sql)
         cur.execute(f"TRUNCATE TABLE {table_name};")
@@ -380,10 +415,7 @@ if SYNC_TIMESCALEDB:
     ts_host = str((ts_cfg or {}).get("host") or (ts_cfg or {}).get("TSDB_HOST") or "").strip()
     ts_pass = str((ts_cfg or {}).get("password") or (ts_cfg or {}).get("TSDB_PASSWORD") or "").strip()
     if not ts_host or not ts_pass:
-        msg = f"TimescaleDB credentials not found in '{TSDB_SECRET_FILE}'; skipping Postgres sync."
-        if REQUIRE_SECRETS:
-            raise FileNotFoundError(msg)
-        print(f"WARN: {msg}")
+        raise FileNotFoundError(f"TimescaleDB credentials not found in '{TSDB_SECRET_FILE}'.")
     else:
         psycopg = _ensure_psycopg()
         ts_port = int((ts_cfg or {}).get("port") or (ts_cfg or {}).get("TSDB_PORT") or 5432)
@@ -400,7 +432,6 @@ if SYNC_TIMESCALEDB:
             sslmode=ts_ssl,
             connect_timeout=15,
         ) as conn:
-            # 1. gx_fact_taxi_daily
             taxi_rows = [
                 (
                     _to_int(r["date_key"]),
@@ -441,7 +472,6 @@ if SYNC_TIMESCALEDB:
                 taxi_rows,
             )
 
-            # 2. gx_fact_air_quality_daily_sensor
             sensor_rows = [
                 (
                     _to_int(r["sensor_id"]),
@@ -476,7 +506,6 @@ if SYNC_TIMESCALEDB:
                 sensor_rows,
             )
 
-            # 3. gx_fact_air_quality_daily_citywide
             city_rows = [
                 (
                     _to_str(r["local_date"]),
@@ -515,7 +544,6 @@ if SYNC_TIMESCALEDB:
                 city_rows,
             )
 
-            # 4. gx_fact_fx_daily
             fx_rows = [
                 (
                     _to_str(r["full_date"]),
@@ -555,7 +583,6 @@ if SYNC_TIMESCALEDB:
                 fx_rows,
             )
 
-            # 5. gx_etl_run_log
             log_rows = [
                 (
                     _to_str(r["run_id"]),
@@ -593,7 +620,6 @@ if SYNC_TIMESCALEDB:
                 log_rows,
             )
 
-            # 6. gx_silver_taxi_quality_audit
             st_rows = [
                 (
                     _to_str(r["source_year_month"]),
@@ -630,7 +656,6 @@ if SYNC_TIMESCALEDB:
                 st_rows,
             )
 
-            # 7. gx_silver_air_quality_quality_audit
             saq_rows = [
                 (
                     _to_str(r["local_year_month"]),
@@ -667,7 +692,6 @@ if SYNC_TIMESCALEDB:
                 saq_rows,
             )
 
-            # 8. gx_silver_economics_quality_audit
             sec_rows = [
                 (
                     _to_str(r["dataset"]),
@@ -704,7 +728,7 @@ if SYNC_TIMESCALEDB:
                 sec_rows,
             )
 
-            # 9. Keep Grafana's shared fabric_gold_daily up to date (non-destructive UPSERT only)
+            # Grafana shares this table with the live weather feed.
             sync_now_utc = datetime.now(timezone.utc)
             eur_fx_df = (
                 spark.table("dbo.fact_fx_daily")
@@ -789,8 +813,19 @@ if SYNC_TIMESCALEDB:
                         )
                 print(f"Upserted fabric_gold_daily: {len(fg_rows):,} rows")
 
-# Dropbox is the Power Automate trigger, so upload only after requested DB syncs
-# complete successfully. A failed downstream sync must not announce a completed run.
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# MARKDOWN ********************
+
+# ## Publish the report to Dropbox
+
+# CELL ********************
+
 if EXPORT_DROPBOX:
     upload_report_to_dropbox()
 
