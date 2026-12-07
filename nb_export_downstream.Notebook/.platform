@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_export_downstream",
+    "description": "Generates the Power Automate period JSON report from lh_gold (uploading to Dropbox) and syncs Gold/Silver audit tables to TimescaleDB."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "614aaa68-69dd-4a0a-b2c1-b0e5d73f1d78"
+  }
+}

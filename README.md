@@ -138,4 +138,5 @@ Column-level schemas and grain definitions are documented in [Data Dictionary & 
    }
    ```
 
-3. Once Gold validation finishes, run [nb_analytics_insights](nb_analytics_insights.Notebook/notebook-content.py) interactively with `MONTHS_JSON = "[]"` to visualize all available months, or supply a JSON array to inspect a subset.
+3. Downstream publishing is opt-in (`export_downstream` defaults to `false` to preserve existing pipeline behavior). After configuring Dropbox and TimescaleDB secrets, set `export_downstream=true`; leave `export_dropbox=true` and/or `sync_timescaledb=true` enabled as needed. The report period follows the resolved `months` selection unless `export_month` or `export_start_date` / `export_end_date` overrides it. See the [Power Automate export guide](integrations/power-automate-export/README.md) for secret formats and first-run order. Dropbox upload triggers the existing Power Automate flow automatically; no cron job is needed. To publish on every scheduled Fabric pipeline run, enable downstream publishing in that pipeline schedule/configuration.
+4. Once Gold validation finishes, run [nb_analytics_insights](nb_analytics_insights.Notebook/notebook-content.py) interactively with `MONTHS_JSON = "[]"` to visualize all available months, or supply a JSON array to inspect a subset.

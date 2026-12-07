@@ -337,6 +337,9 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
     if result["total_checks"] == 0 and skipped:
         title = "Data quality: checks skipped"
         color = discord.Color.orange() if hasattr(discord.Color, "orange") else discord.Color.red()
+    elif skipped and result["failed_checks"] == 0:
+        title = f"Data quality: incomplete ({len(skipped)} inputs skipped)"
+        color = discord.Color.orange() if hasattr(discord.Color, "orange") else discord.Color.red()
     elif ok:
         title = f"Data quality: all {result['total_checks']} checks passed"
         color = discord.Color.green()
@@ -386,8 +389,6 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
                 val_text = truncate_at_line(val_text, EMBED_FIELD_VALUE_LIMIT)
             field_title = f"{rep.row_count:,} rows · {rep.passed_checks}/{rep.total_checks} checks passed"
             pending_fields.append((field_title[:EMBED_FIELD_NAME_LIMIT], val_text))
-        for rep in skipped:
-            pending_fields.append(("Skipped table", f"`{rep.name}`: {rep.skipped_reason}"))
     elif ok:
         near_lines: list[str] = []
         for rep in passing_reports:
@@ -423,6 +424,9 @@ def build_discord_report(result: dict[str, Any], verbose: bool = False) -> tuple
             n_pass = len(passing_reports)
             word = "table" if n_pass == 1 else "tables"
             pending_fields.append(("Other tables", f"{n_pass} other {word} passed."))
+
+    for rep in skipped:
+        pending_fields.append(("Skipped table", f"`{rep.name}`: {rep.skipped_reason}"))
 
     # Enforce Discord's 25-field and 6000-char total embed limits without dropping silently.
     overflow_marker_name = "Truncated"

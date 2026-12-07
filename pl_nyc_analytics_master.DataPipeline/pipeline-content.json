@@ -480,6 +480,87 @@
             ]
           }
         ]
+      },
+      {
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@pipeline().parameters.export_downstream",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "614aaa68-69dd-4a0a-b2c1-b0e5d73f1d78",
+                "workspaceId": "00000000-0000-0000-0000-000000000000",
+                "parameters": {
+                  "MONTHS_JSON": {
+                    "value": {
+                      "value": "@activity('Resolve months').output.result.exitValue",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "REPORT_MONTH": {
+                    "value": {
+                      "value": "@pipeline().parameters.export_month",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "START_DATE": {
+                    "value": {
+                      "value": "@pipeline().parameters.export_start_date",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "END_DATE": {
+                    "value": {
+                      "value": "@pipeline().parameters.export_end_date",
+                      "type": "Expression"
+                    },
+                    "type": "string"
+                  },
+                  "EXPORT_DROPBOX": {
+                    "value": {
+                      "value": "@pipeline().parameters.export_dropbox",
+                      "type": "Expression"
+                    },
+                    "type": "bool"
+                  },
+                  "SYNC_TIMESCALEDB": {
+                    "value": {
+                      "value": "@pipeline().parameters.sync_timescaledb",
+                      "type": "Expression"
+                    },
+                    "type": "bool"
+                  }
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Export report and sync TimescaleDB",
+              "dependsOn": []
+            }
+          ],
+          "ifFalseActivities": []
+        },
+        "name": "Export downstream when requested",
+        "dependsOn": [
+          {
+            "activity": "Validate pipeline and log run",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
       }
     ],
     "parameters": {
@@ -515,6 +596,30 @@
       "ingest_economics": {
         "type": "bool",
         "defaultValue": true
+      },
+      "export_downstream": {
+        "type": "bool",
+        "defaultValue": false
+      },
+      "export_dropbox": {
+        "type": "bool",
+        "defaultValue": true
+      },
+      "sync_timescaledb": {
+        "type": "bool",
+        "defaultValue": true
+      },
+      "export_month": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "export_start_date": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "export_end_date": {
+        "type": "string",
+        "defaultValue": ""
       }
     }
   }
