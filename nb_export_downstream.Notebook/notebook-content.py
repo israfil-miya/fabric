@@ -29,12 +29,12 @@
 # MARKDOWN ********************
 
 # ## Export Downstream Reports & Sync TimescaleDB
-# Produces the Power Automate period JSON report directly from `lh_gold` (archiving to `lh_gold/Files/exports` and uploading to Dropbox) and syncs Gold + Silver audit tables to Coolify TimescaleDB so Grafana and the Great Expectations Discord bot run without local CSV snapshots.
+# Produces the Power Automate period JSON report directly from `lh_gold` (archiving to `lh_gold/Files/exports` and uploading to Dropbox) and syncs Gold + Silver audit tables to TimescaleDB.
 
 # PARAMETERS CELL ********************
 
 MONTHS_JSON = "[]"
-REPORT_MONTH = ""
+REPORT_MONTH = "2025-10"
 START_DATE = ""
 END_DATE = ""
 EXPORT_DROPBOX = True
