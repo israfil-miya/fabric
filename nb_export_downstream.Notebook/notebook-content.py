@@ -43,7 +43,6 @@ REQUIRE_SECRETS = True
 DROPBOX_SECRET_FILE = "Files/_secrets/dropbox.json"
 TSDB_SECRET_FILE = "Files/_secrets/timescaledb.json"
 DROPBOX_TARGET_FOLDER = "/nyc-analytics-reports"
-KEY_VAULT_URL = ""
 
 # METADATA ********************
 
@@ -166,15 +165,7 @@ def resolve_export_window():
     return latest_ym, start_iso, end_iso
 
 
-def _load_secret_json(rel_path, key_vault_secret_name):
-    if KEY_VAULT_URL and KEY_VAULT_URL.strip():
-        try:
-            raw = notebookutils.credentials.getSecret(KEY_VAULT_URL.strip(), key_vault_secret_name)
-            if raw and raw.strip():
-                return json.loads(raw)
-        except Exception as exc:
-            print(f"Key Vault lookup for {key_vault_secret_name} skipped: {exc}")
-
+def _load_secret_json(rel_path):
     bronze_abfss = (
         f"abfss://{WORKSPACE_ID}@onelake.dfs.fabric.microsoft.com/"
         f"{BRONZE_LAKEHOUSE_ID}/{rel_path.lstrip('/')}"
@@ -323,7 +314,7 @@ def _resolve_dropbox_token(cfg):
 
 
 def upload_report_to_dropbox():
-    dbx_cfg = _load_secret_json(DROPBOX_SECRET_FILE, "dropbox-oauth-config")
+    dbx_cfg = _load_secret_json(DROPBOX_SECRET_FILE)
     dbx_token = _resolve_dropbox_token(dbx_cfg) if dbx_cfg else ""
     if not dbx_token:
         msg = f"Dropbox credentials not found in '{DROPBOX_SECRET_FILE}'; skipping Dropbox upload."
@@ -385,7 +376,7 @@ def _sync_table(conn, ddl_sql, table_name, insert_sql, rows):
 
 
 if SYNC_TIMESCALEDB:
-    ts_cfg = _load_secret_json(TSDB_SECRET_FILE, "timescaledb-connection-config")
+    ts_cfg = _load_secret_json(TSDB_SECRET_FILE)
     ts_host = str((ts_cfg or {}).get("host") or (ts_cfg or {}).get("TSDB_HOST") or "").strip()
     ts_pass = str((ts_cfg or {}).get("password") or (ts_cfg or {}).get("TSDB_PASSWORD") or "").strip()
     if not ts_host or not ts_pass:
